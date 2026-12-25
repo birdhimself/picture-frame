@@ -118,6 +118,7 @@ type SlideshowDTO struct {
 	Interval    string `json:"interval" doc:"Image advance interval, e.g. \"2m\""`
 	Randomize   bool   `json:"randomize"`
 	SplitScreen bool   `json:"split_screen" doc:"Pair mismatched-orientation photos side-by-side"`
+	MaxCrop     int    `json:"max_crop" minimum:"0" maximum:"100" doc:"Percentage of a photo that may be cut off to fill its space; beyond that it is shown whole (planes only)"`
 	ImagesDir   string `json:"images_dir"`
 }
 
@@ -228,6 +229,7 @@ func toDTO(cfg config.Config) ConfigDTO {
 			Interval:    durString(cfg.Slideshow.Interval.Duration),
 			Randomize:   cfg.Slideshow.Randomize,
 			SplitScreen: cfg.Slideshow.SplitScreen,
+			MaxCrop:     cfg.Slideshow.MaxCrop,
 			ImagesDir:   cfg.Slideshow.ImagesDir,
 		},
 		Library: LibraryDTO{
@@ -374,6 +376,7 @@ func applySlideshowDTO(dst *config.SlideshowConfig, dto SlideshowDTO) error {
 	dst.Interval = interval
 	dst.Randomize = dto.Randomize
 	dst.SplitScreen = dto.SplitScreen
+	dst.MaxCrop = dto.MaxCrop
 	// The toggle-only DTO omits pair_threshold; coerce an invalid running value so
 	// enabling split-screen can't produce a config that fails Validate (>1 required).
 	if dst.SplitScreen && dst.PairThreshold <= 1 {
@@ -535,6 +538,7 @@ func KioskEventPayload(cfg config.Config, weatherActive bool, output string) sta
 		Labels:        labelsToState(cfg.Display.Labels),
 		Margins:       state.KioskMargins(cfg.Display.Margins),
 		Output:        output,
+		MaxCrop:       cfg.Slideshow.MaxCrop,
 	}
 }
 

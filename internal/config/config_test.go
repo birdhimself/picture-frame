@@ -73,6 +73,9 @@ func TestLoadDefaults(t *testing.T) {
 	if !cfg.Slideshow.SplitScreen {
 		t.Error("slideshow split_screen should default to true")
 	}
+	if cfg.Slideshow.MaxCrop != 30 {
+		t.Errorf("slideshow max_crop: got %d, want 30", cfg.Slideshow.MaxCrop)
+	}
 	if cfg.Slideshow.PairThreshold != 1.5 {
 		t.Errorf("slideshow pair_threshold: got %v, want 1.5", cfg.Slideshow.PairThreshold)
 	}
@@ -1036,5 +1039,14 @@ func TestLoadNegativeMarginStillStarts(t *testing.T) {
 	}
 	if want := (config.MarginsConfig{Left: 12}); cfg.Display.Margins != want {
 		t.Errorf("margins = %+v, want %+v", cfg.Display.Margins, want)
+	}
+}
+
+func TestValidateMaxCrop(t *testing.T) {
+	for crop, ok := range map[int]bool{-1: false, 0: true, 100: true, 101: false} {
+		err := (&config.Config{Slideshow: config.SlideshowConfig{MaxCrop: crop}}).Validate()
+		if (err == nil) != ok {
+			t.Errorf("max_crop %d: err = %v, want ok = %v", crop, err, ok)
+		}
 	}
 }

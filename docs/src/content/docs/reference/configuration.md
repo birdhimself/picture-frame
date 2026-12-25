@@ -71,13 +71,14 @@ value skips that half; the two can't be equal. **(live)**
 
 ## `[slideshow]`
 
-| Key              | Type     | Default  | Description                                                                                           |
-| ---------------- | -------- | -------- | ----------------------------------------------------------------------------------------------------- |
-| `interval`       | duration | `120s`   | How long each photo shows before advancing. **(live)**                                                |
-| `randomize`      | boolean  | `false`  | Shuffle the order on each full cycle. **(live)**                                                      |
-| `split_screen`   | boolean  | `true`   | Pair mismatched-orientation photos side by side instead of cropping. **(live)**                       |
-| `pair_threshold` | float    | `1.5`    | How far a photo's aspect must differ from the screen's to pair, as a factor (must be > 1). **(live)** |
-| `images_dir`     | string   | `images` | Root folder for image storage.                                                                        |
+| Key              | Type     | Default  | Description                                                                                                                                              |
+| ---------------- | -------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `interval`       | duration | `120s`   | How long each photo shows before advancing. **(live)**                                                                                                   |
+| `randomize`      | boolean  | `false`  | Shuffle the order on each full cycle. **(live)**                                                                                                         |
+| `split_screen`   | boolean  | `true`   | Pair mismatched-orientation photos side by side instead of cropping. **(live)**                                                                          |
+| `pair_threshold` | float    | `1.5`    | How far a photo's aspect must differ from the screen's to pair, as a factor (must be > 1). **(live)**                                                    |
+| `max_crop`       | integer  | `30`     | How much of a photo may be cut off to fill its space, in percent. Beyond that it is shown whole on a blurred background. planes backend only. **(live)** |
+| `images_dir`     | string   | `images` | Root folder for image storage.                                                                                                                           |
 
 ## `[library]`
 

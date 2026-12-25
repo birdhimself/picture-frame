@@ -7,6 +7,7 @@ export class SettingsPage {
 	readonly issues: Locator;
 	readonly labelOutside: Locator;
 	readonly splitScreenSwitch: Locator;
+	readonly maxCrop: Locator;
 	readonly hideClockDateSwitch: Locator;
 	readonly timezone: Locator;
 	readonly scheduleOff: Locator;
@@ -67,6 +68,7 @@ export class SettingsPage {
 		this.issues = page.getByTestId('settings-issues');
 		this.labelOutside = page.getByTestId('setting-label-outside');
 		this.splitScreenSwitch = page.getByTestId('split-screen-switch');
+		this.maxCrop = page.getByTestId('max-crop');
 		this.hideClockDateSwitch = page.getByTestId('hide-clock-date-switch');
 		this.timezone = page.getByTestId('setting-timezone');
 		this.scheduleOff = page.getByTestId('schedule-off');

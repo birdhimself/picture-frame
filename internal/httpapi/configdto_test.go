@@ -40,6 +40,10 @@ func TestKioskEventPayload(t *testing.T) {
 		t.Errorf("margins: got %+v, want %+v", got, want)
 	}
 
+	cfg.Slideshow.MaxCrop = 45
+	if got := KioskEventPayload(cfg, true, "HDMI-A-1"); got.MaxCrop != 45 || got.Output != "HDMI-A-1" {
+		t.Errorf("max crop %d, output %q; want 45, HDMI-A-1", got.MaxCrop, got.Output)
+	}
 	if KioskEventPayload(cfg, false, "").Weather {
 		t.Error("weather: want false when not weatherActive")
 	}

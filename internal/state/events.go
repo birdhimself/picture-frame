@@ -71,6 +71,8 @@ type KioskPayload struct {
 	Margins       KioskMargins `json:"margins"`
 	// Output is the connector the frame drives, for plane-kiosk. "" on vcgencmd.
 	Output string `json:"output"`
+	// MaxCrop is config.SlideshowConfig.MaxCrop, for plane-kiosk.
+	MaxCrop int `json:"max_crop"`
 }
 
 // KioskLabels mirrors config.KioskLabelsConfig; empty strings hide the caption.

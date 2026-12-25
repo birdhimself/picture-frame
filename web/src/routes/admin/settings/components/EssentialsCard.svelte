@@ -28,6 +28,15 @@
 
 	const motion = $derived(hasMotionSensor(sensors));
 	const randomizeChanged = $derived(slideshow.randomize !== savedSlideshow.randomize);
+	// A value set in the config file may not be one of the usual ones.
+	const cropOptions = $derived(
+		[...new Set([0, 15, 30, 50, 100, savedSlideshow.max_crop])].sort((a, b) => a - b)
+	);
+	function cropLabel(percent: number): string {
+		if (percent === 0) return 'Never';
+		if (percent === 100) return 'Always fill the screen';
+		return `Up to ${percent}%`;
+	}
 	const splitChanged = $derived(slideshow.split_screen !== savedSlideshow.split_screen);
 	// structural compare so a new label field is covered without touching this
 	const labelsChanged = $derived(!eq(display.labels, savedDisplay.labels));
@@ -64,6 +73,21 @@
 		onrevert={() => (slideshow.split_screen = savedSlideshow.split_screen)}
 		testId="split-screen-switch"
 	/>
+
+	{#if display.backend === 'planes'}
+		<Field
+			label="Crop photos"
+			help="Photos that would lose more than this are shown whole, on a blurred background."
+			changed={slideshow.max_crop !== savedSlideshow.max_crop}
+			onrevert={() => (slideshow.max_crop = savedSlideshow.max_crop)}
+		>
+			<select class="select" bind:value={slideshow.max_crop} data-testid="max-crop">
+				{#each cropOptions as percent (percent)}
+					<option value={percent}>{cropLabel(percent)}</option>
+				{/each}
+			</select>
+		</Field>
+	{/if}
 
 	<DurationSlider
 		label="Turn screen off when idle"

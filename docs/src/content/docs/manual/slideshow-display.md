@@ -42,6 +42,14 @@ a frame to portrait pairs landscape photos instead. How far a photo's shape must
 pairs is `slideshow.pair_threshold` in the [configuration reference](/reference/configuration/),
 and the default suits most screens.
 
+### Photos that don't fit
+
+With the **planes** [backend](#screen-power-backend), **Crop photos** sets how much of a photo may be
+cut off to fill the screen, or its half of a pair (`slideshow.max_crop`, `30` percent by default). A
+photo that would lose more is shown whole instead, on a blurred copy of itself. At the default, 4:3
+landscape photos and portrait pairs fill the screen, while a portrait photo without a partner and very
+tall or wide pictures stay whole. Choose **Never** to always see every photo in full.
+
 ## Turning the screen off when idle
 
 **Turn screen off when idle** blanks the panel after a stretch with no motion, and motion

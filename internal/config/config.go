@@ -129,6 +129,9 @@ type SlideshowConfig struct {
 	// is the aspect deviation factor (>1) at which a photo counts as an outlier.
 	SplitScreen   bool    `toml:"split_screen"`
 	PairThreshold float64 `toml:"pair_threshold"`
+	// MaxCrop is how much of a photo may be cut off to fill its space, in percent.
+	// Beyond that it's shown whole on a blurred background. planes backend only.
+	MaxCrop int `toml:"max_crop"`
 }
 
 // Known display backend names.
@@ -291,6 +294,7 @@ func defaults() Config {
 			ImagesDir:     "images",
 			Randomize:     false,
 			SplitScreen:   true,
+			MaxCrop:       30,
 			PairThreshold: DefaultPairThreshold,
 		},
 		Library: LibraryConfig{

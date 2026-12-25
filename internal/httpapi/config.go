@@ -36,6 +36,7 @@ func copyTier1(dst *config.Config, src config.Config) {
 	dst.Slideshow.Interval = src.Slideshow.Interval
 	dst.Slideshow.Randomize = src.Slideshow.Randomize
 	dst.Slideshow.SplitScreen = src.Slideshow.SplitScreen // slideshow.Apply
+	dst.Slideshow.MaxCrop = src.Slideshow.MaxCrop         // kiosk event
 	dst.Slideshow.PairThreshold = src.Slideshow.PairThreshold
 	dst.Weather.PollInterval = src.Weather.PollInterval
 	dst.Weather.RetryInterval = src.Weather.RetryInterval
