@@ -122,7 +122,7 @@ func TestListPagesAndFetches(t *testing.T) {
 }
 
 func TestListSelectsRendition(t *testing.T) {
-	med, full, orig := `,"resJPEGMedRes":`, `,"resJPEGFullRes":`, `,"resOriginalRes":`
+	med, full, orig, thumb := `,"resJPEGMedRes":`, `,"resJPEGFullRes":`, `,"resOriginalRes":`, `,"resJPEGThumbRes":`
 	cases := []struct {
 		name          string
 		master, asset string
@@ -133,6 +133,10 @@ func TestListSelectsRendition(t *testing.T) {
 		{"edit wins", master("m", "public.heic", med+res("med")), asset(assetA, "m", full+res("edit")), "edit", false},
 		{"jpeg original", master("m", "public.jpeg", orig+res("orig")), asset(assetA, "m", ""), "orig", false},
 		{"rotated original", master("m", "public.jpeg", orig+res("orig")+`,"originalOrientation":{"value":6}`), asset(assetA, "m", ""), "", true},
+		{"png original", master("m", "public.png", orig+res("orig")+thumb+res("thumb")), asset(assetA, "m", ""), "orig", false},
+		{"heic thumbnail", master("m", "public.heic", orig+res("orig")+thumb+res("thumb")), asset(assetA, "m", ""), "thumb", false},
+		{"rotated original has a thumbnail", master("m", "public.jpeg", orig+res("orig")+thumb+res("thumb")+`,"originalOrientation":{"value":6}`), asset(assetA, "m", ""), "thumb", false},
+		{"edited thumbnail beats unedited photo", master("m", "public.heic", med+res("med")), asset(assetA, "m", thumb+res("edit")), "edit", false},
 		{"heic original only", master("m", "public.heic", orig+res("orig")), asset(assetA, "m", ""), "", true},
 		{"unsafe ID", master("m", "public.heic", med+res("med")), asset("../../etc/passwd", "m", ""), "", true},
 		{"video by type", master("m", "com.apple.quicktime-movie", med+res("poster")), asset(assetA, "m", ""), "", false},
