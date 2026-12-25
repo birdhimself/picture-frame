@@ -13,6 +13,8 @@ import (
 const (
 	binaryName       = "picture-frame"
 	bakName          = "picture-frame.bak"
+	kioskName        = "plane-kiosk" // optional second program, updated along with the first
+	kioskBakName     = "plane-kiosk.bak"
 	updatingMarker   = ".updating"    // present while a new binary is being verified
 	rolledBackMarker = ".rolled-back" // written by the rollback unit after restoring .bak
 )
@@ -36,13 +38,12 @@ func markerPresent(installDir string) bool {
 }
 
 // commitUpdate clears the verification state once the new binary proved healthy:
-// it removes the backup and the marker so the rollback unit can no longer fire.
+// it removes the backups and the marker so the rollback unit can no longer fire.
 func commitUpdate(installDir string) error {
-	if err := os.Remove(filepath.Join(installDir, bakName)); err != nil && !os.IsNotExist(err) {
-		return err
-	}
-	if err := os.Remove(filepath.Join(installDir, updatingMarker)); err != nil && !os.IsNotExist(err) {
-		return err
+	for _, name := range []string{bakName, kioskBakName, updatingMarker} {
+		if err := os.Remove(filepath.Join(installDir, name)); err != nil && !os.IsNotExist(err) {
+			return err
+		}
 	}
 	return nil
 }

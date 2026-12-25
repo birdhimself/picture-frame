@@ -1,11 +1,11 @@
 name: release
 
-# Cut a release by pushing a semver tag (vX.Y.Z, or vX.Y.Z-rc.N for a pre-release).
+# Cut a release by pushing a tag vX.Y.Z-bird.N, see FORK.md.
 # The full CI gate re-runs on the tagged commit first; publish only happens on green.
 on:
   push:
     tags:
-      - 'v*'
+      - 'v*-bird.*'
 
 permissions:
   contents: write # create the GitHub Release
@@ -50,6 +50,11 @@ jobs:
         run: |
           printf '%s\n' "$MINISIGN_SECRET_KEY" > "$RUNNER_TEMP/minisign.key"
           echo "MINISIGN_KEY_FILE=$RUNNER_TEMP/minisign.key" >> "$GITHUB_ENV"
+
+      # Goes into the 32-bit archives. The version must match goreleaser's, without the v:
+      # an update only counts as working once a kiosk with the new version reports in.
+      - name: Build plane-kiosk
+        run: make plane-kiosk PUBLIC_APP_VERSION="${GITHUB_REF_NAME#v}"
 
       - uses: goreleaser/goreleaser-action@v7
         with:

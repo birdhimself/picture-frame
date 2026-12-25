@@ -64,30 +64,28 @@ func (u *Updater) doApply(ctx context.Context, t *target) error {
 	}
 
 	u.setPhase(PhaseApplying)
-	staged := filepath.Join(work, binaryName)
-	if err := extractBinary(tarball, staged); err != nil {
-		return fmt.Errorf("extract: %w", err)
+	programs, err := u.stage(tarball, work)
+	if err != nil {
+		return err
 	}
-	if err := os.Chmod(staged, 0o755); err != nil {
-		return fmt.Errorf("chmod: %w", err)
-	}
-	if err := u.preflight.Check(staged); err != nil {
-		return fmt.Errorf("preflight: %w", err)
-	}
-
-	live := filepath.Join(u.installDir, binaryName)
-	bak := filepath.Join(u.installDir, bakName)
-	if err := copyFile(live, bak); err != nil {
-		return fmt.Errorf("backup: %w", err)
+	for _, p := range programs {
+		if err := p.backUp(); err != nil {
+			return fmt.Errorf("backup: %w", err)
+		}
 	}
 	if err := writeMarker(u.installDir, t.version); err != nil {
-		os.Remove(bak)
+		_ = commitUpdate(u.installDir)
 		return fmt.Errorf("marker: %w", err)
 	}
-	if err := os.Rename(staged, live); err != nil {
-		// Disarm (.bak + marker) so a later unrelated crash can't roll back the unchanged binary.
-		_ = commitUpdate(u.installDir)
-		return fmt.Errorf("swap: %w", err)
+	for i, p := range programs {
+		if err := os.Rename(p.staged, p.live); err != nil {
+			for _, swapped := range programs[:i] {
+				swapped.restore()
+			}
+			// Disarm (.bak + marker) so a later unrelated crash can't roll back the unchanged binary.
+			_ = commitUpdate(u.installDir)
+			return fmt.Errorf("swap: %w", err)
+		}
 	}
 	u.log.Info("updater: applied; restarting into new version", "version", t.version)
 	return u.restart() // re-exec into the new binary; the kiosk reloads on the version change
@@ -100,8 +98,54 @@ func (u *Updater) setLastResult(msg string) {
 	u.mu.Unlock()
 }
 
-// extractBinary writes the "picture-frame" file from a .tar.gz to dest.
-func extractBinary(tarball, dest string) error {
+// program is one executable being replaced.
+type program struct{ staged, live, bak string }
+
+// stage extracts the release's programs into work and checks that they run here.
+// The main binary comes last, so that it's the last to be swapped. plane-kiosk
+// notices the new version once the backend is back, and restarts into its own.
+func (u *Updater) stage(tarball, work string) ([]program, error) {
+	var programs []program
+	for _, p := range []struct{ name, bak string }{{kioskName, kioskBakName}, {binaryName, bakName}} {
+		staged := filepath.Join(work, p.name)
+		err := extractFile(tarball, p.name, staged)
+		if errors.Is(err, errNotInArchive) && p.name == kioskName {
+			continue // not built for this platform
+		}
+		if err != nil {
+			return nil, fmt.Errorf("extract: %w", err)
+		}
+		if err := os.Chmod(staged, 0o755); err != nil {
+			return nil, fmt.Errorf("chmod: %w", err)
+		}
+		if err := u.preflight.Check(staged); err != nil {
+			return nil, fmt.Errorf("preflight %s: %w", p.name, err)
+		}
+		programs = append(programs, program{
+			staged: staged, live: filepath.Join(u.installDir, p.name), bak: filepath.Join(u.installDir, p.bak),
+		})
+	}
+	return programs, nil
+}
+
+func (p program) backUp() error {
+	err := copyFile(p.live, p.bak)
+	if errors.Is(err, os.ErrNotExist) && filepath.Base(p.live) == kioskName {
+		return nil // new in this release
+	}
+	return err
+}
+
+func (p program) restore() {
+	if err := os.Rename(p.bak, p.live); errors.Is(err, os.ErrNotExist) {
+		_ = os.Remove(p.live)
+	}
+}
+
+var errNotInArchive = errors.New("not found in archive")
+
+// extractFile writes the file called name from a .tar.gz to dest.
+func extractFile(tarball, name, dest string) error {
 	f, err := os.Open(tarball)
 	if err != nil {
 		return err
@@ -116,12 +160,12 @@ func extractBinary(tarball, dest string) error {
 	for {
 		hdr, err := tr.Next()
 		if errors.Is(err, io.EOF) {
-			return fmt.Errorf("%q not found in archive", binaryName)
+			return fmt.Errorf("%q %w", name, errNotInArchive)
 		}
 		if err != nil {
 			return err
 		}
-		if hdr.Typeflag != tar.TypeReg || filepath.Base(hdr.Name) != binaryName {
+		if hdr.Typeflag != tar.TypeReg || filepath.Base(hdr.Name) != name {
 			continue
 		}
 		out, err := os.OpenFile(dest, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o755)

@@ -52,13 +52,33 @@ builds:
       - -X github.com/MateEke/picture-frame/internal/version.Platform={{ .Os }}_{{ .Arch }}
 
 archives:
-  - id: picture-frame
+  - id: picture-frame-arm
+    ids: [arm]
     # picture-frame_<version>_linux_armv6.tar.gz | _armv7 | _arm64, parsed by install.sh/updater.
     name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}{{ with .Arm }}v{{ . }}{{ end }}"
     formats: ["tar.gz"]
     # Self-contained, version-matched: binary + deploy tree + installer + notices.
     files:
       # deploy/** (not deploy/**/*) so top-level files like install.sh are included too.
+      - src: deploy/**
+      - src: config.example.toml
+      - src: LICENSE
+      - src: README.md
+      - src: internal/licenses/THIRD_PARTY_NOTICES.txt
+        dst: .
+        strip_parent: true
+      # Built for ARMv6 by `make plane-kiosk` beforehand; it runs on every 32-bit system.
+      - src: tmp/plane-kiosk-target/arm-unknown-linux-gnueabihf/release/plane-kiosk
+        dst: .
+        strip_parent: true
+      - src: tmp/plane-kiosk-target/PLANE_KIOSK_NOTICES.txt
+        dst: .
+        strip_parent: true
+  - id: picture-frame-arm64
+    ids: [arm64]
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    formats: ["tar.gz"]
+    files:
       - src: deploy/**
       - src: config.example.toml
       - src: LICENSE
@@ -89,9 +109,9 @@ signs:
     artifacts: checksum
 
 release:
-  # vX.Y.Z-rc.N tags are published as GitHub pre-releases (excluded from "latest"), so the
-  # updater's "latest stable in my major" query skips them.
-  prerelease: auto
+  # This fork's tags are vX.Y.Z-bird.N, after the upstream version they're based on (see
+  # FORK.md). They look like pre-releases, which installer and updater would skip.
+  prerelease: false
   # CycloneDX SBOMs, supply-chain transparency for OSS consumers. Two halves of the
   # product: frontend = JS bundled into the embed (emitted by the UI build, scanned in
   # CI), backend = Go modules linked into the binary (cyclonedx-gomod app mode).

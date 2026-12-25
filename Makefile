@@ -63,8 +63,12 @@ plane-kiosk: ## Cross-build plane-kiosk for ARMv6 (needs podman)
 	podman build -q -t pf-armv6 plane-kiosk
 	@mkdir -p $(BUILD_DIR)/plane-kiosk tmp/plane-kiosk-target
 	podman run --rm --userns=keep-id -v "$(CURDIR)/plane-kiosk:/work:z" \
+		-v "$(CURDIR)/tmp/plane-kiosk-target:/work/target:z" -e PLANE_KIOSK_VERSION="$(PUBLIC_APP_VERSION)" pf-armv6 \
+		cargo build --release --locked --target arm-unknown-linux-gnueabihf
+	podman run --rm --userns=keep-id -v "$(CURDIR)/plane-kiosk:/work:z" \
 		-v "$(CURDIR)/tmp/plane-kiosk-target:/work/target:z" pf-armv6 \
-		cargo build --release --target arm-unknown-linux-gnueabihf
+		cargo metadata --locked --format-version 1 --filter-platform arm-unknown-linux-gnueabihf \
+		| python3 -I scripts/plane-kiosk-notices.py /work/target tmp/plane-kiosk-target > tmp/plane-kiosk-target/PLANE_KIOSK_NOTICES.txt
 	cp tmp/plane-kiosk-target/arm-unknown-linux-gnueabihf/release/plane-kiosk plane-kiosk/try-on-pi.sh $(BUILD_DIR)/plane-kiosk/
 
 pi-bundle: build plane-kiosk ## Both programs and the installer, to copy to an installed Pi
@@ -94,7 +98,8 @@ sbom-go: ## Generate the backend CycloneDX SBOM (linked Go modules)
 release-snapshot: ## Build a local multi-arch snapshot (no publish; throwaway-signed)
 	@command -v minisign >/dev/null 2>&1 || { echo "minisign not found: go install aead.dev/minisign/cmd/minisign"; exit 1; }
 	@mkdir -p tmp
-	@test -f tmp/minisign-snapshot.key || minisign -G -W -p tmp/minisign-snapshot.pub -s tmp/minisign-snapshot.key
+	@test -f tmp/minisign-snapshot.key || minisign -G -E -W -p tmp/minisign-snapshot.pub -s tmp/minisign-snapshot.key
+	$(MAKE) plane-kiosk PUBLIC_APP_VERSION=snapshot
 	GITHUB_REPOSITORY=$(UPDATE_REPO) MINISIGN_KEY_FILE=tmp/minisign-snapshot.key goreleaser release --snapshot --clean
 
 # --- Development Targets ---
@@ -178,7 +183,7 @@ lint: embed-seed ## Run linters (Go, shell, workflows, and Frontend)
 	@echo "==> Linting shell scripts..."
 	@command -v shellcheck >/dev/null 2>&1 && shellcheck deploy/*.sh scripts/*.sh || echo "    shellcheck not installed; skipping"
 	@echo "==> install.sh dry-run smoke (both backends, AP on/off, unattended on/off)..."
-	@bash deploy/install.sh --dry-run --non-interactive --no-ap --no-unattended-upgrades >/dev/null 2>&1
+	@bash deploy/install.sh --dry-run --non-interactive --hostname smoke --no-ap --no-unattended-upgrades >/dev/null 2>&1
 	@bash deploy/install.sh --dry-run --non-interactive --ssid Smoke --ap-password pw --app-password app --display-backend vcgencmd >/dev/null 2>&1
 	@bash deploy/install.sh --dry-run --switch-display planes >/dev/null 2>&1
 	@echo "    install.sh dry-run OK"

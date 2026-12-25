@@ -115,13 +115,13 @@ specific reason to.
 :::
 
 The **backend** is how the frame powers the panel. Three options exist: **wlopm** (default,
-recommended), **vcgencmd** (a legacy fallback) and **planes** (experimental). wlopm is the more reliable path. vcgencmd
+recommended), **vcgencmd** (a legacy fallback) and **planes**. wlopm is the more reliable path. vcgencmd
 trims a little memory but can be less stable, so use it only if wlopm gives you trouble.
 
 **planes** is for the slowest boards, the Pi 1 and Zero W. It shows the slideshow without a browser,
 which makes the fades smooth and frees most of the memory. It can't rotate the screen, has no touch
-control, and shows text in Latin scripts only. Releases don't include it yet; the
-README in the source's `plane-kiosk` directory covers building it.
+control, and shows text in Latin scripts only. It needs a 32-bit
+system, and is the default on those two boards.
 
 Each backend installs its own system services and boot configuration, so the **Backend**
 dropdown in Settings does not switch between them on its own. To change the backend, re-run the

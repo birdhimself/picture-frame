@@ -37,7 +37,7 @@ cargo run -- --server localhost:8080 --preview 1920x1080 screen.png
 ## Known gaps
 
 - No screen rotation and no touch.
-- Releases don't include it, and the self-updater doesn't update it.
+- Releases include it for 32-bit systems only.
 - Text needs a character in the bundled font, which covers Latin scripts only.
 - Colour profiles and EXIF rotation in photos are ignored.
 - The screen always runs in its preferred mode.

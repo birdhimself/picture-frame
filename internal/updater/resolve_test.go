@@ -1,6 +1,9 @@
 package updater
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func assetsFor(version string) map[string]string {
 	m := map[string]string{
@@ -83,5 +86,31 @@ func TestResolveLatestSkipsRolledBackVersions(t *testing.T) {
 	// Manual (no skip) still offers the rolled-back version, so a retry is possible.
 	if got, _ := resolveLatest(releases, "1.2.0", "linux_armv6", AnyMajor, nil); got == nil || got.version != "v1.3.1" {
 		t.Errorf("manual should still offer v1.3.1: %+v", got)
+	}
+}
+
+// This fork's versions name the upstream one they're based on; see FORK.md.
+func TestResolveLatestForkVersions(t *testing.T) {
+	order := []string{"v1.5.2-bird.1", "v1.5.2-bird.2", "v1.5.2-bird.10", "v1.6.0-bird.1"}
+	for i, current := range order {
+		var releases []Release
+		for _, v := range order {
+			releases = append(releases, Release{Version: v, Assets: map[string]string{
+				assetName(v, "linux_armv6"): "u", checksumsAsset: "c", sigAsset: "s",
+			}})
+		}
+		got, err := resolveLatest(releases[:min(i+2, len(order))], strings.TrimPrefix(current, "v"), "linux_armv6", SameMajor, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if i == len(order)-1 {
+			if got != nil {
+				t.Errorf("%s: got %s, want no update", current, got.version)
+			}
+			continue
+		}
+		if got == nil || got.version != order[i+1] {
+			t.Errorf("%s: got %+v, want %s", current, got, order[i+1])
+		}
 	}
 }

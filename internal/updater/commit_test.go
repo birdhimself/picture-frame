@@ -100,7 +100,7 @@ func TestRollbackUnitReferencesMarkerNames(t *testing.T) {
 		t.Fatalf("read %s: %v", unit, err)
 	}
 	body := string(data)
-	for _, name := range []string{binaryName, bakName, updatingMarker, rolledBackMarker} {
+	for _, name := range []string{binaryName, bakName, kioskName, kioskBakName, updatingMarker, rolledBackMarker} {
 		if !strings.Contains(body, name) {
 			t.Errorf("%s does not reference %q, names drifted from commit.go", unit, name)
 		}

@@ -2,9 +2,9 @@
 # Fetch, verify, and provision the picture-frame on a Raspberry Pi. See --help.
 set -euo pipefail
 
-REPO="MateEke/picture-frame"
+REPO="birdhimself/picture-frame"
 # Trust anchor; must match deploy/minisign.pub and the updater's embedded key.
-MINISIGN_PUBKEY="RWSn8v6e9fllWNQOZr6w2z8ic5NXGHtKMWxjxrjuu3SWj8BpoWxQLtHl"
+MINISIGN_PUBKEY="RWTcX4PUE0prKzxRvYDayxtzeT6E7UoPgw2AtBDQvH4e3lM5dDHLfim6"
 # Records which release's payload sits in INSTALL_DIR (binary + deploy/ templates).
 PAYLOAD_MARKER=".release"
 
@@ -15,7 +15,7 @@ VERSION="latest"
 ARCH_OVERRIDE=""
 INSTALL_DIR=""
 SERVICE_USER=""
-DISPLAY_BACKEND="wlopm"
+DISPLAY_BACKEND=""
 DISPLAY_BACKEND_SET=0
 SWITCH_DISPLAY=0
 DISPLAY_OUTPUT=""
@@ -34,6 +34,7 @@ UNATTENDED_UPGRADES_SET=0
 ARCH=""
 WLAN_IFACE=""
 HOSTNAME=""
+NEW_HOSTNAME=""
 DISPLAY_CONN=""
 SRC_DIR=""
 APT_UPDATED=0
@@ -141,7 +142,7 @@ usage() {
 install.sh: fetch, verify, and provision the picture-frame.
 
 Usage:
-  curl -fsSL https://github.com/MateEke/picture-frame/releases/latest/download/install.sh | sudo bash
+  curl -fsSL https://github.com/birdhimself/picture-frame/releases/latest/download/install.sh | sudo bash
   sudo bash install.sh [flags]
   sudo bash install.sh --uninstall
 
@@ -150,15 +151,18 @@ Flags:
   --arch <armv6|armv7|arm64>  Override CPU-arch autodetection.
   --install-dir <path>        Install location (default: ~<user>/picture-frame).
   --user <name>               Service user (default: the invoking sudo user).
-  --display-backend <name>    wlopm (default, recommended), vcgencmd or planes.
+  --display-backend <name>    wlopm, vcgencmd or planes. Default: what the frame
+                              already uses, else planes on ARMv6, else wlopm.
                               vcgencmd is a legacy fallback: lighter on RAM/CPU
                               (no compositor) but showed instability in testing
                               that labwc/wlopm does not.
-                              planes (experimental) replaces the browser on a
-                              Pi 1 or Zero W; needs the plane-kiosk program.
+                              planes replaces the browser with plane-kiosk, for
+                              a Pi 1 or Zero W; not on a 64-bit OS.
   --switch-display <name>     Only change the display backend of an installed
                               frame, then restart its services and exit.
   --display-output <name>     Override the detected connector (e.g. HDMI-A-2, DSI-1).
+  --hostname <name>           Rename the device. Without this flag you are asked,
+                              or, with --non-interactive, the name is kept.
   --ssid <name>               Enable the WiFi-recovery AP with this SSID.
   --ap-password <pw>          AP password (optional; open AP if omitted).
   --no-ap                     Do not configure the AP fallback.
@@ -183,6 +187,7 @@ parse_args() {
             --display-backend) DISPLAY_BACKEND="${2:?--display-backend requires a value}"; DISPLAY_BACKEND_SET=1; shift 2 ;;
             --switch-display)  DISPLAY_BACKEND="${2:?--switch-display requires a value}"; DISPLAY_BACKEND_SET=1; SWITCH_DISPLAY=1; shift 2 ;;
             --display-output)  DISPLAY_OUTPUT="${2:?--display-output requires a value}"; DISPLAY_OUTPUT_SET=1; shift 2 ;;
+            --hostname)        NEW_HOSTNAME="${2:?--hostname requires a value}"; shift 2 ;;
             --ssid)            AP_SSID="${2:?--ssid requires a value}"; AP_SSID_SET=1; shift 2 ;;
             --ap-password)     AP_PASSWORD="${2:?--ap-password requires a value}"; AP_PASSWORD_SET=1; shift 2 ;;
             --no-ap)           NO_AP=1; shift ;;
@@ -197,7 +202,7 @@ parse_args() {
         esac
     done
     case "$DISPLAY_BACKEND" in
-        wlopm|vcgencmd|planes) ;;
+        ""|wlopm|vcgencmd|planes) ;;
         *) err "invalid display backend: $DISPLAY_BACKEND (want wlopm, vcgencmd or planes)" ;;
     esac
 }
@@ -240,6 +245,28 @@ detect_arch() {
             fi
             ;;
     esac
+}
+
+# The [display] backend a frame is set to; settings from the web UI win.
+configured_display_backend() {
+    local file value
+    for file in "$INSTALL_DIR/runtime-overrides.toml" "$INSTALL_DIR/config.toml"; do
+        [ -f "$file" ] || continue
+        value="$(awk -F= '
+            /^\[/ { in_section = ($0 == "[display]"); next }
+            in_section && $1 ~ /^[[:space:]]*backend[[:space:]]*$/ {
+                sub(/#.*/, "", $2); gsub(/[^a-z]/, "", $2); print $2; exit
+            }' "$file")"
+        [ -z "$value" ] || { printf '%s' "$value"; return 0; }
+    done
+}
+
+choose_display_backend() {
+    [ -z "$DISPLAY_BACKEND" ] || return 0
+    DISPLAY_BACKEND="$(configured_display_backend)"
+    [ -z "$DISPLAY_BACKEND" ] || return 0
+    # A browser is too much for these; see plane-kiosk/README.md.
+    if [ "$ARCH" = "armv6" ]; then DISPLAY_BACKEND="planes"; else DISPLAY_BACKEND="wlopm"; fi
 }
 
 resolve_release() {
@@ -382,24 +409,35 @@ check_networkmanager() {
     fi
 }
 
-set_hostname() {
-    WLAN_IFACE=""
+# The WiFi interface, or "" on a wired Pi.
+wifi_interface() {
     local dev
     for dev in /sys/class/net/*; do
         if [ -e "$dev/wireless" ] || [ -e "$dev/phy80211" ]; then
-            WLAN_IFACE="$(basename "$dev")"; break
+            printf '%s' "${dev##*/}"
+            return 0
         fi
     done
-    if [ -z "$WLAN_IFACE" ] || [ ! -r "/sys/class/net/$WLAN_IFACE/address" ]; then
-        if [ "$DRY_RUN" -eq 1 ]; then
-            log "[dry-run] no wireless iface on this host; on the Pi the hostname derives from its MAC"
-            return
-        fi
-        err "no wireless interface found; cannot derive a unique hostname. Enable WiFi and re-run."
+}
+
+# A name no other frame has, from the MAC of the WiFi (or else the wired) interface.
+unique_hostname() {
+    local iface dev; iface="$(wifi_interface)"
+    if [ -z "$iface" ]; then
+        for dev in /sys/class/net/*; do
+            [ -e "$dev/device" ] && { iface="${dev##*/}"; break; }
+        done
     fi
-    local suffix; suffix="$(awk -F: '{printf "%s%s", $5, $6}' "/sys/class/net/$WLAN_IFACE/address")"
-    HOSTNAME="pictureframe-${suffix}"
-    log "setting hostname to $HOSTNAME (from $WLAN_IFACE)"
+    [ -r "/sys/class/net/$iface/address" ] || return 0
+    awk -F: '{printf "pictureframe-%s%s", $5, $6}' "/sys/class/net/$iface/address"
+}
+
+set_hostname() {
+    WLAN_IFACE="$(wifi_interface)"
+    HOSTNAME="$(uname -n)"
+    [ -n "$NEW_HOSTNAME" ] || { log "keeping hostname $HOSTNAME"; return 0; }
+    HOSTNAME="$NEW_HOSTNAME"
+    log "setting hostname to $HOSTNAME"
     run_cmd hostnamectl set-hostname "$HOSTNAME"
 }
 
@@ -425,7 +463,7 @@ display_units() {
 require_plane_kiosk() {
     [ "$DISPLAY_BACKEND" = "planes" ] || return 0
     [ "$DRY_RUN" -eq 1 ] || [ -x "$INSTALL_DIR/plane-kiosk" ] \
-        || err "$INSTALL_DIR/plane-kiosk is missing. Releases don't include it yet; build it with 'make pi-bundle'."
+        || err "$INSTALL_DIR/plane-kiosk is missing. Releases have it for 32-bit systems only; use --display-backend wlopm."
 }
 
 install_units() {
@@ -565,6 +603,22 @@ pin_display_cmdline() {
 
 gather_input() {
     [ "$NON_INTERACTIVE" -eq 1 ] && return
+    if [ -z "$NEW_HOSTNAME" ]; then
+        local unique name
+        unique="$(unique_hostname)"
+        prompt "Hostname, for http://<name>.local (blank = keep '$(uname -n)'${unique:+, u = $unique}): " name
+        case "$name" in
+            [uU]) NEW_HOSTNAME="$unique" ;;
+            *)    NEW_HOSTNAME="$name" ;;
+        esac
+        case "$NEW_HOSTNAME" in
+            *[!a-zA-Z0-9-]*|-*|*-) err "'$NEW_HOSTNAME' is not a valid hostname (letters, digits and dashes)" ;;
+        esac
+    fi
+    if [ "$NO_AP" -eq 0 ] && [ -z "$(wifi_interface)" ]; then
+        log "no WiFi here, skipping the WiFi-recovery access point"
+        NO_AP=1
+    fi
     if [ "$NO_AP" -eq 0 ] && [ "$AP_SSID_SET" -eq 0 ]; then
         local ans ssid_in
         prompt "Configure the WiFi-recovery access point? [y/N] " ans
@@ -651,6 +705,7 @@ configure_ap() {
         run_cmd nmcli connection delete hotspot 2>/dev/null || true
         return
     fi
+    [ -n "$WLAN_IFACE" ] || [ "$DRY_RUN" -eq 1 ] || err "the access point needs WiFi, and this device has none; use --no-ap"
     log "creating hotspot AP profile (SSID: $AP_SSID)"
     run_cmd nmcli connection delete hotspot 2>/dev/null || true
     local sec=()
@@ -758,7 +813,7 @@ uninstall() {
         fi
     done
     log "left install dir, config, and images in place: $INSTALL_DIR"
-    log "hostname not reverted (set manually: sudo hostnamectl set-hostname <name>)"
+    log "hostname not changed (set manually: sudo hostnamectl set-hostname <name>)"
 }
 
 main() {
@@ -769,6 +824,7 @@ main() {
     if [ "$SWITCH_DISPLAY" -eq 1 ]; then switch_display; exit 0; fi
     require_tty
     detect_arch
+    choose_display_backend
     gather_input
     log "installer: user=$SERVICE_USER dir=$INSTALL_DIR backend=$DISPLAY_BACKEND arch=$ARCH"
 

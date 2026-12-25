@@ -5,7 +5,7 @@ name: ci
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, bird]
   workflow_call:
 
 permissions:
@@ -136,6 +136,21 @@ jobs:
         with:
           version: "~> v2"
           args: check
+
+  plane-kiosk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Tests
+        working-directory: plane-kiosk
+        run: |
+          rustup update --no-self-update stable && rustup default stable
+          cargo test --locked
+
+      - name: Cross-build (ARMv6)
+        run: make plane-kiosk PUBLIC_APP_VERSION=ci
 
   e2e:
     runs-on: ubuntu-latest

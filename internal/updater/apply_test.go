@@ -4,9 +4,11 @@ import (
 	"archive/tar"
 	"compress/gzip"
 	"context"
+	"crypto/rand"
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -131,7 +133,7 @@ func TestApplyAbortsOnDownloadFailure(t *testing.T) {
 	}
 }
 
-func TestExtractBinaryErrors(t *testing.T) {
+func TestExtractFileErrors(t *testing.T) {
 	dir := t.TempDir()
 	dest := filepath.Join(dir, "out")
 
@@ -139,19 +141,19 @@ func TestExtractBinaryErrors(t *testing.T) {
 	if err := os.WriteFile(notGzip, []byte("not a gzip stream"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := extractBinary(notGzip, dest); err == nil {
+	if err := extractFile(notGzip, binaryName, dest); err == nil {
 		t.Error("non-gzip input should error")
 	}
 
 	// A valid .tar.gz that doesn't contain a "picture-frame" entry.
 	empty := filepath.Join(dir, "empty.tar.gz")
-	writeTarGz(t, empty, "README", []byte("hi"))
-	if err := extractBinary(empty, dest); err == nil {
+	writeTarGz(t, empty, map[string]string{"README": "hi"})
+	if err := extractFile(empty, binaryName, dest); err == nil {
 		t.Error("archive without the binary should error")
 	}
 }
 
-func writeTarGz(t *testing.T, path, name string, content []byte) {
+func writeTarGz(t *testing.T, path string, files map[string]string) {
 	t.Helper()
 	f, err := os.Create(path)
 	if err != nil {
@@ -160,17 +162,105 @@ func writeTarGz(t *testing.T, path, name string, content []byte) {
 	defer f.Close()
 	gz := gzip.NewWriter(f)
 	tw := tar.NewWriter(gz)
-	if err := tw.WriteHeader(&tar.Header{Name: name, Mode: 0o644, Size: int64(len(content)), Typeflag: tar.TypeReg}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := tw.Write(content); err != nil {
-		t.Fatal(err)
+	for name, content := range files {
+		if err := tw.WriteHeader(&tar.Header{Name: name, Mode: 0o644, Size: int64(len(content)), Typeflag: tar.TypeReg}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := tw.Write([]byte(content)); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if err := tw.Close(); err != nil {
 		t.Fatal(err)
 	}
 	if err := gz.Close(); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// signedRelease serves a release holding the given files, signed with a new key.
+type signedRelease struct{ dir string }
+
+func (r signedRelease) Download(_ context.Context, _, dest string) error {
+	return copyFile(filepath.Join(r.dir, filepath.Base(dest)), dest)
+}
+
+func newSignedRelease(t *testing.T, files map[string]string) (signedRelease, minisign.PublicKey) {
+	t.Helper()
+	pub, key, err := minisign.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	name := assetName(testTarget().version, "linux_armv6")
+	writeTarGz(t, filepath.Join(dir, name), files)
+	sum, err := sha256File(filepath.Join(dir, name))
+	if err != nil {
+		t.Fatal(err)
+	}
+	checksums := sum + "  " + name + "\n"
+	mustWrite(t, filepath.Join(dir, checksumsAsset), checksums)
+	mustWrite(t, filepath.Join(dir, sigAsset), string(minisign.Sign(key, []byte(checksums))))
+	return signedRelease{dir}, pub
+}
+
+func read(t *testing.T, path string) string {
+	t.Helper()
+	data, err := os.ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return "<missing>"
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(data)
+}
+
+func TestApplyUpdatesPlaneKioskToo(t *testing.T) {
+	for _, installed := range []string{"OLD KIOSK", "<missing>"} {
+		release, pub := newSignedRelease(t, map[string]string{"picture-frame": "NEW BINARY", "plane-kiosk": "NEW KIOSK"})
+		u, dir, restarted := applyFixture(t, pub, release, fakePreflight{})
+		if installed != "<missing>" {
+			mustWrite(t, filepath.Join(dir, "plane-kiosk"), installed)
+		}
+
+		u.applyTarget(t.Context(), testTarget())
+
+		if !*restarted {
+			t.Fatalf("no restart: %q", u.Status().LastResult)
+		}
+		got := []string{read(t, filepath.Join(dir, "picture-frame")), read(t, filepath.Join(dir, "plane-kiosk")), read(t, filepath.Join(dir, "plane-kiosk.bak"))}
+		if want := []string{"NEW BINARY", "NEW KIOSK", installed}; !slices.Equal(got, want) {
+			t.Errorf("binary, kiosk, kiosk backup = %q, want %q", got, want)
+		}
+		if err := Commit(dir); err != nil {
+			t.Fatal(err)
+		}
+		if got := read(t, filepath.Join(dir, "plane-kiosk.bak")); got != "<missing>" {
+			t.Errorf("backup left after commit: %q", got)
+		}
+	}
+}
+
+func TestApplyRestoresPlaneKioskIfTheSwapFails(t *testing.T) {
+	for _, installed := range []string{"OLD KIOSK", "<missing>"} {
+		dir := t.TempDir()
+		live := filepath.Join(dir, "plane-kiosk")
+		if installed != "<missing>" {
+			mustWrite(t, live, installed)
+		}
+		p := program{staged: filepath.Join(dir, "staged"), live: live, bak: filepath.Join(dir, "plane-kiosk.bak")}
+		mustWrite(t, p.staged, "NEW KIOSK")
+		if err := p.backUp(); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Rename(p.staged, p.live); err != nil {
+			t.Fatal(err)
+		}
+		p.restore()
+		if got := read(t, live); got != installed {
+			t.Errorf("kiosk = %q, want %q", got, installed)
+		}
 	}
 }
 
