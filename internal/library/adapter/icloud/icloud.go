@@ -97,7 +97,7 @@ func (c *Client) List(ctx context.Context) ([]library.Asset, error) {
 		return nil, errors.New("icloud: album has photos, but none in a usable format")
 	}
 	if skipped > 0 {
-		c.log.Warn("icloud: photos without a usable JPEG skipped", "count", skipped)
+		c.log.Warn("icloud: photos without a usable image skipped", "count", skipped)
 	}
 	assets := make([]library.Asset, 0, len(photos))
 	links := make(map[string]string, len(photos))
@@ -213,7 +213,7 @@ func (c *Client) queryAll(ctx context.Context, s share) ([]record, error) {
 		ResultsLimit: pageSize,
 		DesiredKeys: []string{
 			"masterRef", "duration", "itemType", "originalOrientation",
-			"resJPEGMedRes", "resJPEGFullRes", "resOriginalRes",
+			"resJPEGMedRes", "resJPEGFullRes", "resOriginalRes", "resJPEGThumbRes",
 		},
 	}
 	var out []record
@@ -294,6 +294,7 @@ type record struct {
 		Medium      field[resource] `json:"resJPEGMedRes"`
 		Full        field[resource] `json:"resJPEGFullRes"`
 		Original    field[resource] `json:"resOriginalRes"`
+		Thumb       field[resource] `json:"resJPEGThumbRes"`
 	} `json:"fields"`
 }
 
@@ -303,7 +304,7 @@ type photo struct {
 }
 
 // joinPhotos pairs assets with their masters. skipped counts the photos that
-// have no JPEG we can show; videos are dropped without counting.
+// have no image we can show; videos are dropped without counting.
 func joinPhotos(records []record) (photos []photo, skipped int) {
 	masters := make(map[string]record)
 	for _, r := range records {
@@ -320,7 +321,7 @@ func joinPhotos(records []record) (photos []photo, skipped int) {
 			continue
 		}
 		id := strings.ToLower(r.Name)
-		res, ok := pickJPEG(r, master)
+		res, ok := pickImage(r, master)
 		// The ID becomes a filename, so it must be the UUID the syncer expects.
 		if !ok || !library.IsSyncedName(id+"-0.jpg") {
 			skipped++
@@ -334,18 +335,23 @@ func joinPhotos(records []record) (photos []photo, skipped int) {
 	return photos, skipped
 }
 
-// pickJPEG prefers the edited renditions on the asset, and the 2048px medium
-// size, which is plenty for a frame and light on a Pi Zero.
-func pickJPEG(asset, master record) (resource, bool) {
+// pickImage prefers the 2048px medium size, which is plenty for a frame and light
+// on a Pi Zero. Everything on the asset comes before its master: that's where an
+// edit is, and showing the unedited photo could undo a deliberate crop.
+func pickImage(asset, master record) (resource, bool) {
 	candidates := []resource{
-		asset.Fields.Medium.Value, asset.Fields.Full.Value,
+		asset.Fields.Medium.Value, asset.Fields.Full.Value, asset.Fields.Thumb.Value,
 		master.Fields.Medium.Value, master.Fields.Full.Value,
 	}
-	// Renditions have their rotation baked in; an original is only safe to
-	// measure and show as is when it's an unrotated JPEG.
-	if master.Fields.ItemType.Value == "public.jpeg" && master.Fields.Orientation.Value <= 1 {
+	// Apple makes no medium size for photos that are hardly larger, such as
+	// screenshots. Renditions have their rotation baked in; an original is only
+	// safe to measure and show as is when it isn't rotated.
+	showable := master.Fields.ItemType.Value == "public.jpeg" || master.Fields.ItemType.Value == "public.png"
+	if showable && master.Fields.Orientation.Value <= 1 {
 		candidates = append(candidates, master.Fields.Original.Value)
 	}
+	// All that's left for a small HEIC. Blurry, but Apple's viewer has no better.
+	candidates = append(candidates, master.Fields.Thumb.Value)
 	for _, r := range candidates {
 		if r.usable() {
 			return r, true
