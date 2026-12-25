@@ -1,0 +1,26 @@
+[Unit]
+Description=Digital Frame Display (plane-kiosk, no browser)
+# Not bound to the backend: it reconnects by itself, and keeps showing the
+# current photo (or keeps the panel off) while the backend restarts.
+After=kiosk-backend.service
+Conflicts=labwc.service kiosk-browser.service kiosk-browser-drm.service
+# Keep trying, e.g. until a screen is plugged in.
+StartLimitIntervalSec=0
+
+[Service]
+# @@USER@@ and @@INSTALL_DIR@@ are substituted by install.sh
+Type=notify
+WatchdogSec=60
+User=@@USER@@
+# /dev/dri; there is no seat or login session involved.
+SupplementaryGroups=video
+ExecStart=@@INSTALL_DIR@@/plane-kiosk
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

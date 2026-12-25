@@ -69,6 +69,8 @@ type KioskPayload struct {
 	Weather       bool         `json:"weather"`
 	Labels        KioskLabels  `json:"labels"`
 	Margins       KioskMargins `json:"margins"`
+	// Output is the connector the frame drives, for plane-kiosk. "" on vcgencmd.
+	Output string `json:"output"`
 }
 
 // KioskLabels mirrors config.KioskLabelsConfig; empty strings hide the caption.

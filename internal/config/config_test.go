@@ -666,6 +666,7 @@ func TestValidateDisplay(t *testing.T) {
 		{"empty defaults ok", config.DisplayConfig{}, ""},
 		{"wlopm", config.DisplayConfig{Backend: config.DisplayBackendWlopm, Output: "HDMI-A-1"}, ""},
 		{"vcgencmd", config.DisplayConfig{Backend: config.DisplayBackendVcgencmd}, ""},
+		{"planes", config.DisplayConfig{Backend: config.DisplayBackendPlanes}, ""},
 		{"unknown backend", config.DisplayConfig{Backend: "x11"}, "unknown backend"},
 		{"empty timezone ok", config.DisplayConfig{Timezone: ""}, ""},
 		{"valid timezone", config.DisplayConfig{Timezone: "Europe/Budapest"}, ""},

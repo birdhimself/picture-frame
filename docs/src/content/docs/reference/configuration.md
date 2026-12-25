@@ -29,8 +29,8 @@ See [Slideshow & display](/manual/slideshow-display/).
 | Key               | Type     | Default  | Description                                                                                            |
 | ----------------- | -------- | -------- | ------------------------------------------------------------------------------------------------------ |
 | `blank_after`     | duration | `20m`    | Idle time with no motion before the screen blanks. `0s` disables it. Needs a motion sensor. **(live)** |
-| `backend`         | string   | `wlopm`  | Screen-power backend, `wlopm` or `vcgencmd`. Switching it means re-running the installer.              |
-| `output`          | string   | (auto)   | wlopm connector, such as `HDMI-A-1` or `DSI-1`. Unset auto-detects. Others are switched off.           |
+| `backend`         | string   | `wlopm`  | Screen-power backend, `wlopm`, `vcgencmd` or `planes`. Switching it means re-running the installer.    |
+| `output`          | string   | (auto)   | Connector, such as `HDMI-A-1` or `DSI-1`. Unset auto-detects. Others are switched off.                 |
 | `rotation`        | integer  | `0`      | Counter-clockwise screen rotation: `0`, `90`, `180` or `270`. wlopm backend only. **(live)**           |
 | `locale`          | string   | `en-US`  | BCP-47 locale for the clock and date on the frame. **(live)**                                          |
 | `hide_clock_date` | boolean  | `false`  | Hide the clock and date on the frame. With no readings configured, the whole overlay hides. **(live)** |

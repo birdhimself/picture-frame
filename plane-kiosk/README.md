@@ -8,22 +8,23 @@ screen. This program gives it three: two photos and the overlay. A fade only cha
 opacity for every frame, which costs next to nothing even on a Pi 1. Photos are decoded, and text is
 drawn, on the processor, once.
 
-It follows the backend's `/events` stream and needs no changes to the backend. To drop the
-experiment, delete this directory.
+It follows the backend's `/events` stream, and powers the panel according to its screen events. The
+backend's side of that is the `planes` display backend.
 
 ## Build for a Pi 1 or Zero W (ARMv6)
 
+`make plane-kiosk` in the repository's root builds `dist/plane-kiosk/plane-kiosk`; it needs Podman.
+`make pi-bundle` builds everything a frame needs into `dist/pi-bundle`.
+
+## Use it on a frame
+
+Copy `dist/pi-bundle` to a frame that is already installed, and switch:
+
 ```sh
-podman build -t pf-armv6 .
-podman run --rm --userns=keep-id -v "$PWD:/work:z" pf-armv6 \
-    cargo build --release --target arm-unknown-linux-gnueabihf
+sudo bash pi-bundle/deploy/install.sh --switch-display planes   # or wlopm, to go back
 ```
 
-## Try it on a frame
-
-Copy `target/arm-unknown-linux-gnueabihf/release/plane-kiosk` and `try-on-pi.sh` into one directory
-on the Pi, and run `sudo ./try-on-pi.sh`. It measures the browser, then this program, and brings the
-browser back at the end.
+`try-on-pi.sh`, next to the program, only compares it with the browser for a minute.
 
 ## Develop on a desktop
 
@@ -35,11 +36,11 @@ cargo run -- --server localhost:8080 --preview 1920x1080 screen.png
 
 ## Known gaps
 
-- No screen rotation and no touch. The backend's own screen control goes through labwc, which this
-  replaces; the program does follow the backend's screen on/off events.
+- No screen rotation and no touch.
+- Releases don't include it, and the self-updater doesn't update it.
 - Text needs a character in the bundled font, which covers Latin scripts only.
 - Colour profiles and EXIF rotation in photos are ignored.
-- The first connected screen is used, in its preferred mode.
+- The screen always runs in its preferred mode.
 
 ## Licences
 

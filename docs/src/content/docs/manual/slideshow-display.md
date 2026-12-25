@@ -114,19 +114,25 @@ The default backend is the right choice for almost every setup. Change it only i
 specific reason to.
 :::
 
-The **backend** is how the frame powers the panel. Two options exist: **wlopm** (default,
-recommended) and **vcgencmd** (a legacy fallback). wlopm is the more reliable path. vcgencmd
+The **backend** is how the frame powers the panel. Three options exist: **wlopm** (default,
+recommended), **vcgencmd** (a legacy fallback) and **planes** (experimental). wlopm is the more reliable path. vcgencmd
 trims a little memory but can be less stable, so use it only if wlopm gives you trouble.
+
+**planes** is for the slowest boards, the Pi 1 and Zero W. It shows the slideshow without a browser,
+which makes the fades smooth and frees most of the memory. It can't rotate the screen, has no touch
+control, and shows text in Latin scripts only. Releases don't include it yet; the
+README in the source's `plane-kiosk` directory covers building it.
 
 Each backend installs its own system services and boot configuration, so the **Backend**
 dropdown in Settings does not switch between them on its own. To change the backend, re-run the
 installer with its `--display-backend` flag (see [Install](/getting-started/install/)). It
-reconfigures the system, and you reboot to apply. [The story & the hard parts](/development/story/)
+reconfigures the system, and you reboot to apply. On a frame that is already set up,
+`--switch-display` changes only the backend and needs no reboot between wlopm and planes. [The story & the hard parts](/development/story/)
 covers why the two differ.
 
 ## Screen output
 
-**Wayland output** is the display connector the wlopm backend targets, such as `HDMI-A-1` or
+**Screen output** is the display connector the wlopm and planes backends target, such as `HDMI-A-1` or
 `DSI-1`. **Auto** picks an attached screen, HDMI first, and shows which one it chose. Pick a
 display from the list or type the name. The frame switches every other output off, so the
 slideshow can't end up on a screen you aren't looking at.

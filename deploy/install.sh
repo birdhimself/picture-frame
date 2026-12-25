@@ -17,6 +17,7 @@ INSTALL_DIR=""
 SERVICE_USER=""
 DISPLAY_BACKEND="wlopm"
 DISPLAY_BACKEND_SET=0
+SWITCH_DISPLAY=0
 DISPLAY_OUTPUT=""
 DISPLAY_OUTPUT_SET=0
 GITHUB_TOKEN=""
@@ -149,10 +150,14 @@ Flags:
   --arch <armv6|armv7|arm64>  Override CPU-arch autodetection.
   --install-dir <path>        Install location (default: ~<user>/picture-frame).
   --user <name>               Service user (default: the invoking sudo user).
-  --display-backend <name>    wlopm (default, recommended) or vcgencmd.
+  --display-backend <name>    wlopm (default, recommended), vcgencmd or planes.
                               vcgencmd is a legacy fallback: lighter on RAM/CPU
                               (no compositor) but showed instability in testing
                               that labwc/wlopm does not.
+                              planes (experimental) replaces the browser on a
+                              Pi 1 or Zero W; needs the plane-kiosk program.
+  --switch-display <name>     Only change the display backend of an installed
+                              frame, then restart its services and exit.
   --display-output <name>     Override the detected connector (e.g. HDMI-A-2, DSI-1).
   --ssid <name>               Enable the WiFi-recovery AP with this SSID.
   --ap-password <pw>          AP password (optional; open AP if omitted).
@@ -176,6 +181,7 @@ parse_args() {
             --install-dir)     INSTALL_DIR="${2:?--install-dir requires a value}"; shift 2 ;;
             --user)            SERVICE_USER="${2:?--user requires a value}"; shift 2 ;;
             --display-backend) DISPLAY_BACKEND="${2:?--display-backend requires a value}"; DISPLAY_BACKEND_SET=1; shift 2 ;;
+            --switch-display)  DISPLAY_BACKEND="${2:?--switch-display requires a value}"; DISPLAY_BACKEND_SET=1; SWITCH_DISPLAY=1; shift 2 ;;
             --display-output)  DISPLAY_OUTPUT="${2:?--display-output requires a value}"; DISPLAY_OUTPUT_SET=1; shift 2 ;;
             --ssid)            AP_SSID="${2:?--ssid requires a value}"; AP_SSID_SET=1; shift 2 ;;
             --ap-password)     AP_PASSWORD="${2:?--ap-password requires a value}"; AP_PASSWORD_SET=1; shift 2 ;;
@@ -191,8 +197,8 @@ parse_args() {
         esac
     done
     case "$DISPLAY_BACKEND" in
-        wlopm|vcgencmd) ;;
-        *) err "invalid --display-backend: $DISPLAY_BACKEND (want wlopm or vcgencmd)" ;;
+        wlopm|vcgencmd|planes) ;;
+        *) err "invalid display backend: $DISPLAY_BACKEND (want wlopm, vcgencmd or planes)" ;;
     esac
 }
 
@@ -332,8 +338,9 @@ determine_src_dir() {
 }
 
 install_runtime_deps() {
+    local pkgs="dnsmasq-base bluez avahi-daemon"
     # seatd brokers seat/DRM access for the User= compositor/browser (no login session).
-    local pkgs="seatd cog dnsmasq-base bluez avahi-daemon"
+    [ "$DISPLAY_BACKEND" = "planes" ] || pkgs="$pkgs seatd cog"
     [ "$DISPLAY_BACKEND" = "wlopm" ] && pkgs="$pkgs labwc wlopm wlr-randr"
     log "installing runtime packages: $pkgs"
     # shellcheck disable=SC2086 # intentional word-splitting of the package list
@@ -406,18 +413,29 @@ install_polkit() {
     done
 }
 
+# The units that show the kiosk. The rest is the same for every display backend.
+display_units() {
+    case "$1" in
+        wlopm)    echo "labwc kiosk-browser" ;;
+        vcgencmd) echo "kiosk-browser-drm" ;;
+        planes)   echo "plane-kiosk" ;;
+    esac
+}
+
+require_plane_kiosk() {
+    [ "$DISPLAY_BACKEND" = "planes" ] || return 0
+    [ "$DRY_RUN" -eq 1 ] || [ -x "$INSTALL_DIR/plane-kiosk" ] \
+        || err "$INSTALL_DIR/plane-kiosk is missing. Releases don't include it yet; build it with 'make pi-bundle'."
+}
+
 install_units() {
     log "installing systemd units ($DISPLAY_BACKEND)"
-    local units
-    if [ "$DISPLAY_BACKEND" = "wlopm" ]; then
-        units="labwc kiosk-browser kiosk-backend picture-frame-rollback"
-        remove_unit kiosk-browser-drm
-    else
-        units="kiosk-browser-drm kiosk-backend picture-frame-rollback"
-        remove_unit labwc
-        remove_unit kiosk-browser
-    fi
-    local svc src dst
+    local units other svc src dst
+    units="$(display_units "$DISPLAY_BACKEND") kiosk-backend picture-frame-rollback"
+    for other in wlopm vcgencmd planes; do
+        [ "$other" = "$DISPLAY_BACKEND" ] && continue
+        for svc in $(display_units "$other"); do remove_unit "$svc"; done
+    done
     for svc in $units; do
         src="$SRC_DIR/systemd/${svc}.service"
         [ -f "$src" ] || { warn "missing unit template $src"; continue; }
@@ -463,17 +481,17 @@ detect_display_connector() {
 
 configure_display() {
     set_display_overlay
-    if [ "$DISPLAY_BACKEND" = "wlopm" ]; then
-        pin_display_cmdline
-    else
+    if [ "$DISPLAY_BACKEND" = "vcgencmd" ]; then
         log "vcgencmd backend: skipping display cmdline pin (full-KMS-only fix)"
+    else
+        pin_display_cmdline
     fi
 }
 
 set_display_overlay() {
     local cfg want
     cfg="$(find_boot_file config.txt)"
-    if [ "$DISPLAY_BACKEND" = "wlopm" ]; then want="vc4-kms-v3d"; else want="vc4-fkms-v3d"; fi
+    if [ "$DISPLAY_BACKEND" = "vcgencmd" ]; then want="vc4-fkms-v3d"; else want="vc4-kms-v3d"; fi
     if [ -z "$cfg" ]; then
         warn "no config.txt found; ensure 'dtoverlay=$want' is set manually"
         return
@@ -596,7 +614,7 @@ seed_config() {
     fi
 
     if [ "$fresh" -eq 1 ] || [ "$DISPLAY_BACKEND_SET" -eq 1 ]; then
-        set_toml_key "$cfg" display backend "\"$DISPLAY_BACKEND\""
+        set_display_backend
     fi
     # Unset, the backend detects the output with the same rule each boot.
     if [ "$DISPLAY_OUTPUT_SET" -eq 1 ]; then
@@ -614,6 +632,17 @@ seed_config() {
             || err "failed to hash the admin password"
         set_toml_key "$cfg" auth password_hash "\"$hash\""
     fi
+}
+
+# Settings saved from the web UI are in the overrides file, which wins.
+set_display_backend() {
+    local file
+    for file in "$INSTALL_DIR/config.toml" "$INSTALL_DIR/runtime-overrides.toml"; do
+        if [ "$file" = "$INSTALL_DIR/config.toml" ] || grep -q '^\[display\]' "$file" 2>/dev/null; then
+            log "setting display.backend = $DISPLAY_BACKEND in $file"
+            [ "$DRY_RUN" -eq 1 ] || set_toml_key "$file" display backend "\"$DISPLAY_BACKEND\""
+        fi
+    done
 }
 
 configure_ap() {
@@ -637,14 +666,68 @@ configure_ap() {
         /etc/NetworkManager/dnsmasq-shared.d/captive-portal.conf
 }
 
+enable_units() {
+    # shellcheck disable=SC2046 # intentional word-splitting of the unit list
+    run_cmd systemctl enable kiosk-backend $(display_units "$DISPLAY_BACKEND")
+    [ "$DISPLAY_BACKEND" = "planes" ] || run_cmd systemctl enable seatd.service
+}
+
+# Installs the programs that come with this script, as in dist/pi-bundle.
+install_bundled_programs() {
+    local program
+    for program in picture-frame plane-kiosk; do
+        [ -f "$SRC_DIR/../$program" ] || continue
+        [ "$SRC_DIR/../$program" -ef "$INSTALL_DIR/$program" ] && continue
+        log "installing $program"
+        # Replaced, not overwritten: a running program's file can't be written to.
+        run_cmd install -o "$SERVICE_USER" -g "$SERVICE_USER" -m 0755 "$SRC_DIR/../$program" "$INSTALL_DIR/$program.new"
+        run_cmd mv -f "$INSTALL_DIR/$program.new" "$INSTALL_DIR/$program"
+    done
+}
+
+switch_display() {
+    [ "$DRY_RUN" -eq 1 ] || [ -f "$INSTALL_DIR/config.toml" ] \
+        || err "no installed frame at $INSTALL_DIR (try --user or --install-dir)"
+    determine_src_dir
+    install_bundled_programs
+    require_plane_kiosk
+    local boot_before boot_after missing="" tool
+    case "$DISPLAY_BACKEND" in
+        wlopm)    for tool in labwc wlopm cog seatd; do command -v "$tool" >/dev/null || missing=1; done ;;
+        vcgencmd) for tool in cog seatd; do command -v "$tool" >/dev/null || missing=1; done ;;
+    esac
+    [ -z "$missing" ] || install_runtime_deps
+    install_units
+    install_labwc
+    detect_display_connector
+    boot_before="$(boot_settings)"
+    configure_display
+    boot_after="$(boot_settings)"
+    set_display_backend
+    run_cmd systemctl daemon-reload
+    enable_units
+    if [ "$boot_before" != "$boot_after" ]; then
+        log "done; boot settings changed, reboot to apply: sudo reboot"
+        return
+    fi
+    log "restarting services"
+    # shellcheck disable=SC2046 # intentional word-splitting of the unit list
+    run_cmd systemctl restart kiosk-backend $(display_units "$DISPLAY_BACKEND")
+    log "done, now using $DISPLAY_BACKEND"
+}
+
+boot_settings() {
+    local file
+    for file in config.txt cmdline.txt; do
+        file="$(find_boot_file "$file")"
+        [ -z "$file" ] || cat "$file"
+    done
+}
+
 enable_and_finish() {
     log "enabling services"
     run_cmd systemctl daemon-reload
-    if [ "$DISPLAY_BACKEND" = "wlopm" ]; then
-        run_cmd systemctl enable seatd.service labwc.service kiosk-backend.service kiosk-browser.service
-    else
-        run_cmd systemctl enable seatd.service kiosk-backend.service kiosk-browser-drm.service
-    fi
+    enable_units
     printf '\n'
     log "done, reachable at ${HOSTNAME:-<device>}.local after reboot"
     if [ "$NON_INTERACTIVE" -eq 1 ] || [ "$DRY_RUN" -eq 1 ]; then
@@ -658,7 +741,7 @@ enable_and_finish() {
 uninstall() {
     log "uninstalling picture-frame"
     local svc
-    for svc in labwc kiosk-browser kiosk-browser-drm kiosk-backend picture-frame-rollback; do
+    for svc in labwc kiosk-browser kiosk-browser-drm plane-kiosk kiosk-backend picture-frame-rollback; do
         remove_unit "$svc"
     done
     run_cmd systemctl daemon-reload
@@ -683,6 +766,7 @@ main() {
     require_root
     resolve_user_and_dir
     if [ "$DO_UNINSTALL" -eq 1 ]; then uninstall; exit 0; fi
+    if [ "$SWITCH_DISPLAY" -eq 1 ]; then switch_display; exit 0; fi
     require_tty
     detect_arch
     gather_input
@@ -691,6 +775,7 @@ main() {
     apt_install minisign curl ca-certificates   # bootstrap-verify deps
     fetch_and_verify
     determine_src_dir
+    require_plane_kiosk
 
     install_runtime_deps
     enable_bluetooth

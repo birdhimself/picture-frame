@@ -8,6 +8,7 @@ mod http;
 mod layer;
 mod overlay;
 mod photo;
+mod systemd;
 
 use std::collections::HashMap;
 use std::error::Error;
@@ -53,26 +54,63 @@ fn main() -> Result<(), Box<dyn Error>> {
         }
     }
 
-    let display = match preview {
-        Some(preview) => preview,
-        None => Display::Screen(Screen::open()?),
-    };
-    let Size { width, height } = display.size();
-    println!("display: {width}x{height} after {:.1?}", started.elapsed());
-
+    systemd::ready();
     let (messages, inbox) = mpsc::channel();
-    let (requests, incoming) = mpsc::channel();
-    let mut kiosk = Kiosk::new(display, server.clone(), requests, started)?;
-    let latest = kiosk.latest_request.clone();
     let (events_server, event_messages) = (server.clone(), messages.clone());
     thread::spawn(move || {
         events::follow(&events_server, |event| {
             let _ = event_messages.send(Message::Event(event));
         })
     });
+
+    // The backend knows which screen to use, and whether it should be on: a
+    // frame that restarts at night must stay dark.
+    let snapshot = first_snapshot(&inbox);
+    let mut output = "";
+    let mut on = true;
+    for event in &snapshot {
+        match event {
+            Event::Kiosk(kiosk) => output = &kiosk.output,
+            Event::Screen(screen) => on = screen.on,
+            _ => {}
+        }
+    }
+    println!("backend: connected after {:.1?}, screen on: {on}", started.elapsed());
+    let display = match preview {
+        Some(preview) => preview,
+        None => Display::Screen(Screen::open(output, on)?),
+    };
+    let Size { width, height } = display.size();
+    println!("display: {width}x{height} after {:.1?}", started.elapsed());
+
+    let (requests, incoming) = mpsc::channel();
+    let mut kiosk = Kiosk::new(display, on, server.clone(), requests, started);
+    let latest = kiosk.latest_request.clone();
     thread::spawn(move || load_photos(&server, &incoming, &messages, &latest));
 
+    for event in snapshot {
+        kiosk.handle(event)?;
+    }
     kiosk.run(&inbox)
+}
+
+/// Waits for the backend, for as long as it takes, and returns the events that
+/// describe its current state.
+fn first_snapshot(inbox: &Receiver<Message>) -> Vec<Event> {
+    let mut events = Vec::new();
+    loop {
+        systemd::alive();
+        match inbox.recv_timeout(HEARTBEAT) {
+            // Whatever an earlier attempt got is incomplete.
+            Ok(Message::Event(Event::Connected)) => events.clear(),
+            Ok(Message::Event(Event::Ready)) => {
+                events.push(Event::Ready);
+                return events;
+            }
+            Ok(Message::Event(event)) => events.push(event),
+            Ok(Message::Loaded { .. }) | Err(_) => {}
+        }
+    }
 }
 
 enum Message {
@@ -162,8 +200,8 @@ struct Kiosk {
 }
 
 impl Kiosk {
-    fn new(display: Display, server: Server, requests: Sender<Request>, started: Instant) -> io::Result<Self> {
-        Ok(Kiosk {
+    fn new(display: Display, screen_on: bool, server: Server, requests: Sender<Request>, started: Instant) -> Self {
+        Kiosk {
             display,
             server,
             requests,
@@ -172,7 +210,7 @@ impl Kiosk {
             connected: false,
             sensors: HashMap::new(),
             weather: None,
-            screen_on: true,
+            screen_on,
             lower: None,
             upper: None,
             front: Front::Nothing,
@@ -184,12 +222,13 @@ impl Kiosk {
             overlay: None,
             spare_overlay: None,
             drawn: None,
-        })
+        }
     }
 
     fn run(&mut self, inbox: &Receiver<Message>) -> Result<(), Box<dyn Error>> {
         let mut next_beat = Instant::now() + HEARTBEAT;
         loop {
+            systemd::alive();
             let mut wake = next_beat.min(Instant::now() + until_next_minute());
             if let Some(retry_at) = self.retry_at {
                 wake = wake.min(retry_at);

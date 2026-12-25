@@ -27,6 +27,7 @@ func TestNewDisplayController(t *testing.T) {
 		{"wlopm default with output", config.DisplayConfig{Backend: "", Output: "HDMI-A-1"}, false},
 		{"wlopm explicit", config.DisplayConfig{Backend: config.DisplayBackendWlopm, Output: "HDMI-A-1"}, false},
 		{"vcgencmd", config.DisplayConfig{Backend: config.DisplayBackendVcgencmd}, false},
+		{"planes", config.DisplayConfig{Backend: config.DisplayBackendPlanes, Output: "HDMI-A-1"}, false},
 		{"unknown backend", config.DisplayConfig{Backend: "bogus"}, true},
 	}
 	for _, tc := range tests {
@@ -112,9 +113,11 @@ func TestNewRotatorWlopm(t *testing.T) {
 	}
 }
 
-func TestNewRotatorVcgencmdNil(t *testing.T) {
-	if r := startup.NewRotator(testutil.NopLogger(), config.DisplayConfig{Backend: config.DisplayBackendVcgencmd}); r != nil {
-		t.Error("vcgencmd: expected nil rotator")
+func TestNewRotatorNilWithoutCompositor(t *testing.T) {
+	for _, backend := range []string{config.DisplayBackendVcgencmd, config.DisplayBackendPlanes} {
+		if r := startup.NewRotator(testutil.NopLogger(), config.DisplayConfig{Backend: backend}); r != nil {
+			t.Errorf("%s: expected nil rotator", backend)
+		}
 	}
 }
 

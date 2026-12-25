@@ -135,11 +135,12 @@ type SlideshowConfig struct {
 const (
 	DisplayBackendWlopm    = "wlopm"    // full KMS DPMS via the Wayland compositor (default)
 	DisplayBackendVcgencmd = "vcgencmd" // legacy fkms firmware path
+	DisplayBackendPlanes   = "planes"   // plane-kiosk instead of a browser; it powers the panel itself
 )
 
 type DisplayConfig struct {
 	BlankAfter Duration `toml:"blank_after"`
-	// Backend: DisplayBackendWlopm (default) or DisplayBackendVcgencmd.
+	// Backend: DisplayBackendWlopm (default), DisplayBackendVcgencmd or DisplayBackendPlanes.
 	Backend string `toml:"backend"`
 	// Output is the connector to drive, e.g. "HDMI-A-1" or "DSI-1". Empty
 	// auto-detects it (see display.ResolveOutput). Ignored by vcgencmd.

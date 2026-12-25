@@ -48,19 +48,19 @@
 <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
 	<Field
 		label="Backend"
-		help="wlopm (default) toggles the panel via the compositor. vcgencmd is the legacy path."
+		help="wlopm (default) toggles the panel via the compositor. vcgencmd is the legacy path. planes replaces the browser on slow boards. Changing it takes the install script."
 		changed={display.backend !== savedDisplay.backend}
 		onrevert={() => (display.backend = savedDisplay.backend)}
 	>
 		<select class="select" bind:value={display.backend} data-testid="setting-backend">
-			{#each ['wlopm', 'vcgencmd'] as b (b)}
+			{#each ['wlopm', 'vcgencmd', 'planes'] as b (b)}
 				<option value={b}>{b}</option>
 			{/each}
 		</select>
 	</Field>
-	{#if display.backend === 'wlopm'}
+	{#if display.backend !== 'vcgencmd'}
 		<Field
-			label="Wayland output"
+			label="Screen output"
 			help="Display connector, e.g. HDMI-A-1 or DSI-1. Auto picks an attached screen. Other outputs are switched off."
 			class="md:col-span-2"
 			changed={display.output !== savedDisplay.output}
@@ -75,6 +75,8 @@
 				</p>
 			{/if}
 		</Field>
+	{/if}
+	{#if display.backend === 'wlopm'}
 		<Field
 			label="Rotation"
 			help="Physical screen rotation, applied live. In portrait, portrait photos fill the screen and landscape photos pair up."

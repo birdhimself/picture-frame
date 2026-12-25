@@ -18,6 +18,8 @@ blank_after = "20m"
 # Screen-power backend:
 #   "wlopm" (default): full KMS (vc4-kms-v3d), via the labwc compositor.
 #   "vcgencmd":        legacy fkms (vc4-fkms-v3d), no compositor.
+#   "planes":          plane-kiosk instead of a browser, for a Pi 1 or Zero W.
+# Switch with the installer (--switch-display), which also changes the services.
 # backend = "wlopm"
 #
 # Connector to drive, e.g. "HDMI-A-1" or "DSI-1" (run `wlopm` to list, ignored by

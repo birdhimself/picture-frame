@@ -200,8 +200,9 @@ impl Properties {
 }
 
 impl Screen {
-    /// Takes over the first display that is connected.
-    pub fn open() -> io::Result<Self> {
+    /// Takes over the screen on the connector named `output`, or the first one
+    /// connected if that has none. Lights it up only if `on`.
+    pub fn open(output: &str, on: bool) -> io::Result<Self> {
         let mut last = io::Error::other("found no display hardware");
         for index in 0..8 {
             let path = format!("/dev/dri/card{index}");
@@ -213,7 +214,7 @@ impl Screen {
                     continue;
                 }
             };
-            match Self::start(Card(Arc::new(file))) {
+            match Self::start(Card(Arc::new(file)), output, on) {
                 Ok(screen) => return Ok(screen),
                 Err(err) => last = io::Error::other(format!("{path}: {err}")),
             }
@@ -221,17 +222,23 @@ impl Screen {
         Err(last)
     }
 
-    fn start(card: Card) -> io::Result<Self> {
+    fn start(card: Card, output: &str, on: bool) -> io::Result<Self> {
         card.set_client_capability(ClientCapability::UniversalPlanes, true)?;
         card.set_client_capability(ClientCapability::Atomic, true)?;
 
         let resources = card.resource_handles()?;
-        let connector = resources
+        let connected: Vec<_> = resources
             .connectors()
             .iter()
             .filter_map(|handle| card.get_connector(*handle, true).ok())
-            .find(|info| info.state() == connector::State::Connected && !info.modes().is_empty())
+            .filter(|info| info.state() == connector::State::Connected && !info.modes().is_empty())
+            .collect();
+        let connector = connected
+            .iter()
+            .find(|info| name(info) == output)
+            .or(connected.first())
             .ok_or_else(|| io::Error::other("no screen is connected"))?;
+        println!("display: using {} (configured: {output:?})", name(connector));
         let preferred = |mode: &&Mode| mode.mode_type().contains(ModeTypeFlags::PREFERRED);
         let mode = *connector.modes().iter().find(preferred).unwrap_or(&connector.modes()[0]);
         let crtc = connector
@@ -274,18 +281,18 @@ impl Screen {
             others: planes,
             backdrop: None,
         };
-        screen.set_mode()?;
+        screen.set_mode(on)?;
         Ok(screen)
     }
 
-    fn set_mode(&mut self) -> io::Result<()> {
+    fn set_mode(&mut self, on: bool) -> io::Result<()> {
         let request = |screen: &Self| -> io::Result<AtomicModeReq> {
             let connector = Properties::of(&screen.card, screen.connector)?;
             let crtc = Properties::of(&screen.card, screen.crtc)?;
             let mut request = AtomicModeReq::new();
             request.add_property(screen.connector, connector.id("CRTC_ID")?, Value::CRTC(Some(screen.crtc)));
             request.add_property(screen.crtc, crtc.id("MODE_ID")?, screen.card.create_property_blob(&screen.mode)?);
-            request.add_property(screen.crtc, crtc.id("ACTIVE")?, Value::Boolean(true));
+            request.add_property(screen.crtc, crtc.id("ACTIVE")?, Value::Boolean(on));
             for plane in &screen.others {
                 plane.hide(&mut request)?;
             }
@@ -331,6 +338,11 @@ impl Screen {
         request.add_property(self.crtc, active, Value::Boolean(on));
         self.card.atomic_commit(AtomicCommitFlags::ALLOW_MODESET, request)
     }
+}
+
+/// A connector's name as the kernel and the backend have it.
+fn name(info: &connector::Info) -> String {
+    format!("{}-{}", info.interface().as_str(), info.interface_id())
 }
 
 impl Plane {

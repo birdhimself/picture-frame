@@ -124,7 +124,7 @@ export type Cookie = {
 };
 
 export type DisplayDto = {
-    backend: 'wlopm' | 'vcgencmd';
+    backend: 'wlopm' | 'vcgencmd' | 'planes';
     /**
      * Idle duration before screen blanks, e.g. "20m"
      */
@@ -140,7 +140,7 @@ export type DisplayDto = {
     locale: string;
     margins: MarginsDto;
     /**
-     * Connector to drive, e.g. "HDMI-A-1" or "DSI-1". Empty auto-detects (wlopm only)
+     * Connector to drive, e.g. "HDMI-A-1" or "DSI-1". Empty auto-detects (not on vcgencmd)
      */
     output: string;
     /**
@@ -266,6 +266,7 @@ export type KioskPayload = {
     labels: KioskLabels;
     locale: string;
     margins: KioskMargins;
+    output: string;
     sensors: Array<string> | null;
     timezone: string;
     version: string;

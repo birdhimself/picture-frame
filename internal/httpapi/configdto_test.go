@@ -12,7 +12,7 @@ import (
 
 func TestKioskEventPayload(t *testing.T) {
 	cfg := fullTestConfig() // locale en-US, inside+outside temp sensors
-	got := KioskEventPayload(cfg, true)
+	got := KioskEventPayload(cfg, true, "HDMI-A-1")
 
 	if got.Locale != "en-US" {
 		t.Errorf("locale: got %q, want en-US", got.Locale)
@@ -36,11 +36,11 @@ func TestKioskEventPayload(t *testing.T) {
 	}
 
 	cfg.Display.Margins = config.MarginsConfig{Top: 1, Right: 2, Bottom: 3, Left: 4}
-	if got, want := KioskEventPayload(cfg, true).Margins, (state.KioskMargins{Top: 1, Right: 2, Bottom: 3, Left: 4}); got != want {
+	if got, want := KioskEventPayload(cfg, true, "HDMI-A-1").Margins, (state.KioskMargins{Top: 1, Right: 2, Bottom: 3, Left: 4}); got != want {
 		t.Errorf("margins: got %+v, want %+v", got, want)
 	}
 
-	if KioskEventPayload(cfg, false).Weather {
+	if KioskEventPayload(cfg, false, "").Weather {
 		t.Error("weather: want false when not weatherActive")
 	}
 }

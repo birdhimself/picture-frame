@@ -131,9 +131,9 @@ func (w WiFiConfig) validate() error {
 
 func (d DisplayConfig) validate() error {
 	switch d.Backend {
-	case "", DisplayBackendWlopm, DisplayBackendVcgencmd:
+	case "", DisplayBackendWlopm, DisplayBackendVcgencmd, DisplayBackendPlanes:
 	default:
-		return fmt.Errorf("unknown backend %q (valid: %s, %s)", d.Backend, DisplayBackendWlopm, DisplayBackendVcgencmd)
+		return fmt.Errorf("unknown backend %q (valid: %s, %s, %s)", d.Backend, DisplayBackendWlopm, DisplayBackendVcgencmd, DisplayBackendPlanes)
 	}
 	if d.Timezone != "" {
 		if _, err := time.LoadLocation(d.Timezone); err != nil {

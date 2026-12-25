@@ -22,6 +22,15 @@ gotchas worth knowing when maintaining or debugging a deployment.
   (`dtoverlay=vc4-fkms-v3d` plus `gpu_mem=128`), screen power via `vcgencmd`. Lighter on RAM and CPU,
   but it showed occasional full-Pi instability in testing that the wlopm path does not, so prefer
   wlopm. Units: `kiosk-browser-drm.service` and `kiosk-backend.service`.
+- **`planes` (experimental, `--display-backend planes`).** `plane-kiosk` replaces both the browser and
+  the compositor on boards too slow for them, and drives the panel on full KMS by itself. The backend
+  sends it screen events instead of running a power tool, and reads the real state from sysfs. Units:
+  `plane-kiosk.service` and `kiosk-backend.service`, deliberately not bound to each other, so that a
+  backend restart neither blanks nor lights the panel. Releases don't include the program yet.
+
+`install.sh --switch-display <backend>` changes the backend of an installed frame and leaves everything
+else (hostname, hotspot, password) alone. It first installs `picture-frame` and `plane-kiosk` if they
+are next to its `deploy/` directory.
 
 Do **not** use `wlr-randr --off` for screen power: it disables the output, tearing it out of the
 layout (a modeset flash plus view-placement errors).

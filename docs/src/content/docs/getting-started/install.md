@@ -83,6 +83,7 @@ The installer takes flags for unattended or customized setups. A few of the comm
 | Flag                                               | Purpose                                                                                                                                                     |
 | -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `--display-backend wlopm\|vcgencmd`                | Screen-power backend. `wlopm` (default) is recommended, but `vcgencmd` is a lighter legacy fallback. See [Slideshow & display](/manual/slideshow-display/). |
+| `--switch-display <name>`                          | On an installed frame, change only the display backend.                                                                                                     |
 | `--ssid <name>` / `--ap-password <pw>` / `--no-ap` | Configure or disable the Wi-Fi recovery hotspot.                                                                                                            |
 | `--app-password <pw>`                              | Set the admin password non-interactively.                                                                                                                   |
 | `--no-unattended-upgrades`                         | Skip enabling automatic OS security updates.                                                                                                                |
