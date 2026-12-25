@@ -90,6 +90,7 @@ sbom-go: ## Generate the backend CycloneDX SBOM (linked Go modules)
 
 # Full multi-arch build locally (catches flag drift vs build-go). Needs goreleaser on PATH.
 release-snapshot: ## Build a local multi-arch snapshot (unsigned, not published)
+	$(MAKE) plane-kiosk PUBLIC_APP_VERSION=snapshot
 	GITHUB_REPOSITORY=$(UPDATE_REPO) goreleaser release --snapshot --clean
 
 # --- Development Targets ---

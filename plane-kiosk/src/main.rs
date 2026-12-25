@@ -26,6 +26,9 @@ use http::Server;
 use overlay::{Overlay, Reading};
 use photo::{Size, Target};
 
+/// Matches the backend's version in a release; local builds may lack one.
+const VERSION: Option<&str> = option_env!("PLANE_KIOSK_VERSION");
+
 const FADE: Duration = Duration::from_secs(3);
 const HEARTBEAT: Duration = Duration::from_secs(20);
 const RETRY: Duration = Duration::from_secs(5);
@@ -40,6 +43,11 @@ fn main() -> Result<(), Box<dyn Error>> {
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
         match arg.as_str() {
+            // The updater runs this to see whether a new version starts at all.
+            "--health-check" => {
+                println!("plane-kiosk {}", VERSION.unwrap_or("(local build)"));
+                return Ok(());
+            }
             "--server" => server.0 = args.next().ok_or("--server needs host:port")?,
             "--preview" => {
                 let (size, file) = args.next().zip(args.next()).ok_or("--preview needs WxH and a file")?;
@@ -266,6 +274,14 @@ impl Kiosk {
                 self.weather = None;
             }
             Event::Kiosk(settings) => {
+                let version = &self.settings.version;
+                if !version.is_empty() && *version != settings.version {
+                    // An update replaces this program as well. Checked before
+                    // the next heartbeat, which tells the backend that the new
+                    // version works.
+                    println!("backend: updated to {}, restarting", settings.version);
+                    std::process::exit(0);
+                }
                 let margins = self.settings.margins;
                 self.settings = settings;
                 if self.settings.margins != margins {
@@ -305,7 +321,8 @@ impl Kiosk {
             return;
         }
         let Size { width, height } = self.display.size();
-        let path = format!("/api/heartbeat?version={}&width={width}&height={height}", self.settings.version);
+        let version = VERSION.unwrap_or(&self.settings.version);
+        let path = format!("/api/heartbeat?version={version}&width={width}&height={height}");
         let server = self.server.clone();
         thread::spawn(move || {
             if let Err(err) = server.post(&path) {

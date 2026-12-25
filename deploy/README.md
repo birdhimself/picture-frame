@@ -26,7 +26,8 @@ gotchas worth knowing when maintaining or debugging a deployment.
   the compositor on boards too slow for them, and drives the panel on full KMS by itself. The backend
   sends it screen events instead of running a power tool, and reads the real state from sysfs. Units:
   `plane-kiosk.service` and `kiosk-backend.service`, deliberately not bound to each other, so that a
-  backend restart neither blanks nor lights the panel. Releases don't include the program yet.
+  backend restart neither blanks nor lights the panel. Releases include the program for 32-bit
+  systems, and the self-updater updates both together.
 
 `install.sh --switch-display <backend>` changes the backend of an installed frame and leaves everything
 else (hostname, hotspot, password) alone. It first installs `picture-frame` and `plane-kiosk` if they

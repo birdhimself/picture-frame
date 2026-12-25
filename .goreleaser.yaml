@@ -1,6 +1,6 @@
 # goreleaser config, builds the multi-arch release artifacts for picture-frame.
 # Local dry run:  make release-snapshot   (goreleaser release --snapshot --clean)
-# Real release: pushing a vX.Y.Z tag triggers .github/workflows/release.yml.
+# Real release: pushing a vX.Y.Z-bird.N tag triggers .github/workflows/release.yml.
 # Build flags mirror Makefile's build-go, keep them in sync (release-snapshot catches drift).
 version: 2
 
