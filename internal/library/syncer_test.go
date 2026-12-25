@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -270,6 +271,58 @@ func TestSyncRunsOnInterval(t *testing.T) {
 
 		cancel()
 		synctest.Wait()
+	})
+}
+
+type countingRemote struct {
+	fakeRemote
+	lists atomic.Int32
+}
+
+func (r *countingRemote) setListErr(err error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.listErr = err
+}
+
+func (r *countingRemote) List(ctx context.Context) ([]library.Asset, error) {
+	r.lists.Add(1)
+	return r.fakeRemote.List(ctx)
+}
+
+func TestSyncRetriesFailuresWithBackoff(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		root, lib := setup(t)
+		r := &countingRemote{fakeRemote: fakeRemote{listErr: errors.New("offline")}}
+		s := library.NewSyncer(testutil.NopLogger(), r, lib, root, 5*time.Minute, nil)
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		go s.Run(ctx)
+
+		wait := func(d time.Duration, want int) {
+			t.Helper()
+			time.Sleep(d - time.Second)
+			synctest.Wait()
+			if got := int(r.lists.Load()); got != want-1 {
+				t.Errorf("synced %d times before the wait was over, want %d", got, want-1)
+			}
+			time.Sleep(time.Second)
+			synctest.Wait()
+			if got := int(r.lists.Load()); got != want {
+				t.Errorf("synced %d times, want %d", got, want)
+			}
+		}
+		// Doubles from a minute, capped at the interval.
+		wait(1*time.Minute, 2)
+		wait(2*time.Minute, 3)
+		wait(4*time.Minute, 4)
+		wait(5*time.Minute, 5)
+		r.setListErr(nil)
+		wait(5*time.Minute, 6)
+		// A success goes back to the interval, and a later failure to a minute.
+		r.setListErr(errors.New("offline"))
+		wait(5*time.Minute, 7)
+		wait(1*time.Minute, 8)
 	})
 }
 
