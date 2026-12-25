@@ -228,3 +228,10 @@ func TestErrorsOmitURL(t *testing.T) {
 		t.Errorf("err = %v, want one without the signed URL", err)
 	}
 }
+
+func TestDefaultClientAllowsSlowHandshake(t *testing.T) {
+	transport, ok := New(Config{AlbumGUID: testGUID}).http.Transport.(*http.Transport)
+	if !ok || transport.TLSHandshakeTimeout != handshakeTimeout {
+		t.Errorf("transport = %+v, want a %v TLS handshake timeout", transport, handshakeTimeout)
+	}
+}
