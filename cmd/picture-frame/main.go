@@ -107,7 +107,7 @@ func run() error {
 	bus := state.NewBus()
 	// Seed the kiosk snapshot so it reaches every new SSE client on connect.
 	weatherActive := startup.WeatherEnabled(cfg, production)
-	bus.Publish(state.Event{Kind: state.KindKiosk, Payload: httpapi.KioskEventPayload(*cfg, weatherActive)})
+	bus.Publish(state.Event{Kind: state.KindKiosk, Payload: httpapi.KioskEventPayload(*cfg, weatherActive, displayCfg.Output)})
 
 	// Motion policy owns panel power. Start reconciles to persisted intent + actual
 	// state rather than blindly powering on (see Policy).

@@ -1,4 +1,4 @@
-.PHONY: all clean build build-ui build-go embed-seed test test-e2e lint modernize mutation mutation-diff vuln sbom-go watch generate hooks help notices release-snapshot
+.PHONY: plane-kiosk pi-bundle all clean build build-ui build-go embed-seed test test-e2e lint modernize mutation mutation-diff vuln sbom-go watch generate hooks help notices release-snapshot
 
 # --- Variables ---
 APP_NAME := picture-frame
@@ -56,6 +56,21 @@ build-go: embed-seed ## Build the static Go backend for ARMv6
 	if [ "$$baked" != "$(VERSION)" ]; then \
 		echo "WARNING: embedded frontend ($$baked) != backend ($(VERSION)) — run 'make build VERSION=$(VERSION)' to rebuild the UI, or the frame will reload-loop."; \
 	fi
+
+# --- Browser-free display for the slowest Pis (see plane-kiosk/README.md) ---
+
+plane-kiosk: ## Cross-build plane-kiosk for ARMv6 (needs podman)
+	podman build -q -t pf-armv6 plane-kiosk
+	@mkdir -p $(BUILD_DIR)/plane-kiosk tmp/plane-kiosk-target
+	podman run --rm --userns=keep-id -v "$(CURDIR)/plane-kiosk:/work:z" \
+		-v "$(CURDIR)/tmp/plane-kiosk-target:/work/target:z" pf-armv6 \
+		cargo build --release --target arm-unknown-linux-gnueabihf
+	cp tmp/plane-kiosk-target/arm-unknown-linux-gnueabihf/release/plane-kiosk plane-kiosk/try-on-pi.sh $(BUILD_DIR)/plane-kiosk/
+
+pi-bundle: build plane-kiosk ## Both programs and the installer, to copy to an installed Pi
+	rm -rf $(BUILD_DIR)/pi-bundle && mkdir -p $(BUILD_DIR)/pi-bundle
+	cp $(BUILD_DIR)/$(APP_NAME) $(BUILD_DIR)/plane-kiosk/plane-kiosk $(BUILD_DIR)/pi-bundle/
+	cp -r deploy $(BUILD_DIR)/pi-bundle/
 
 # --- Release Targets ---
 
@@ -165,6 +180,7 @@ lint: embed-seed ## Run linters (Go, shell, workflows, and Frontend)
 	@echo "==> install.sh dry-run smoke (both backends, AP on/off, unattended on/off)..."
 	@bash deploy/install.sh --dry-run --non-interactive --no-ap --no-unattended-upgrades >/dev/null 2>&1
 	@bash deploy/install.sh --dry-run --non-interactive --ssid Smoke --ap-password pw --app-password app --display-backend vcgencmd >/dev/null 2>&1
+	@bash deploy/install.sh --dry-run --switch-display planes >/dev/null 2>&1
 	@echo "    install.sh dry-run OK"
 	@echo "==> Linting GitHub workflows..."
 	@command -v actionlint >/dev/null 2>&1 && actionlint || echo "    actionlint not installed; skipping"

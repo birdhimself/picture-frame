@@ -365,7 +365,8 @@ describe('SSESubscriber', () => {
 				margins: { top: 0, right: 0, bottom: 0, left: 0 },
 				timezone: '',
 				sensors: ['inside:temperature'],
-				weather: true
+				weather: true,
+				output: 'HDMI-A-1'
 			};
 			emitEvent({ event: 'kiosk', data: kiosk });
 			await tick();

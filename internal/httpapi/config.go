@@ -188,7 +188,7 @@ func (s *server) handlePutConfig(input *putConfigInput) (*putConfigOutput, error
 	}
 	s.mu.Unlock()
 
-	s.bus.Publish(state.Event{Kind: state.KindKiosk, Payload: KioskEventPayload(newCfg, s.weatherActive)})
+	s.bus.Publish(state.Event{Kind: state.KindKiosk, Payload: KioskEventPayload(newCfg, s.weatherActive, s.activeOutput)})
 
 	return &putConfigOutput{Body: PutConfigResponseBody{
 		RestartPending: needsRestart(running, newCfg),

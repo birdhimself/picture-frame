@@ -67,8 +67,8 @@ type ConfigMetaBody struct {
 // DisplayDTO maps config.DisplayConfig.
 type DisplayDTO struct {
 	BlankAfter    string         `json:"blank_after" doc:"Idle duration before screen blanks, e.g. \"20m\""`
-	Backend       string         `json:"backend" enum:"wlopm,vcgencmd"`
-	Output        string         `json:"output" doc:"Connector to drive, e.g. \"HDMI-A-1\" or \"DSI-1\". Empty auto-detects (wlopm only)"`
+	Backend       string         `json:"backend" enum:"wlopm,vcgencmd,planes"`
+	Output        string         `json:"output" doc:"Connector to drive, e.g. \"HDMI-A-1\" or \"DSI-1\". Empty auto-detects (not on vcgencmd)"`
 	Rotation      int            `json:"rotation" enum:"0,90,180,270" doc:"Counter-clockwise screen rotation in degrees (wlopm only); applied live via wlr-randr"`
 	Margins       MarginsDTO     `json:"margins"`
 	Locale        string         `json:"locale" doc:"BCP-47 date/time locale for the kiosk clock, e.g. en-US"`
@@ -522,8 +522,9 @@ func parseDurationOr(s, field string, fallback config.Duration) (config.Duration
 }
 
 // KioskEventPayload derives the kiosk overlay inputs from cfg. weatherActive
-// (see startup.WeatherEnabled) gates the weather UI.
-func KioskEventPayload(cfg config.Config, weatherActive bool) state.KioskPayload {
+// (see startup.WeatherEnabled) gates the weather UI; output is the connector in
+// use, after auto-detect.
+func KioskEventPayload(cfg config.Config, weatherActive bool, output string) state.KioskPayload {
 	return state.KioskPayload{
 		Version:       version.Version,
 		Locale:        cfg.Display.Locale,
@@ -533,6 +534,7 @@ func KioskEventPayload(cfg config.Config, weatherActive bool) state.KioskPayload
 		Weather:       weatherActive,
 		Labels:        labelsToState(cfg.Display.Labels),
 		Margins:       state.KioskMargins(cfg.Display.Margins),
+		Output:        output,
 	}
 }
 

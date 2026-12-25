@@ -384,7 +384,8 @@
           "backend": {
             "enum": [
               "wlopm",
-              "vcgencmd"
+              "vcgencmd",
+              "planes"
             ],
             "type": "string"
           },
@@ -407,7 +408,7 @@
             "$ref": "#/components/schemas/MarginsDTO"
           },
           "output": {
-            "description": "Connector to drive, e.g. \"HDMI-A-1\" or \"DSI-1\". Empty auto-detects (wlopm only)",
+            "description": "Connector to drive, e.g. \"HDMI-A-1\" or \"DSI-1\". Empty auto-detects (not on vcgencmd)",
             "type": "string"
           },
           "rotation": {
@@ -691,6 +692,9 @@
           "margins": {
             "$ref": "#/components/schemas/KioskMargins"
           },
+          "output": {
+            "type": "string"
+          },
           "sensors": {
             "items": {
               "type": "string"
@@ -718,7 +722,8 @@
           "sensors",
           "weather",
           "labels",
-          "margins"
+          "margins",
+          "output"
         ],
         "type": "object"
       },

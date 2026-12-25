@@ -22,6 +22,8 @@ pub struct Kiosk {
     pub weather: bool,
     pub labels: Labels,
     pub margins: Margins,
+    /// The connector to use, e.g. `HDMI-A-1`.
+    pub output: String,
 }
 
 #[derive(Debug, Clone, Default, Deserialize, PartialEq)]
@@ -101,12 +103,17 @@ where
 
 /// Reads the stream forever, reconnecting whenever it ends.
 pub fn follow(server: &Server, mut on_event: impl FnMut(Event)) -> ! {
+    let mut connected = true;
     loop {
-        if let Err(err) = server.get("/events", SILENCE).and_then(|body| {
+        let stream = server.get("/events", SILENCE).and_then(|body| {
+            connected = true;
             on_event(Event::Connected);
             read(body, &mut on_event)
-        }) {
-            eprintln!("events: {err}; reconnecting");
+        });
+        // Said once, not for every attempt while the backend is away.
+        if std::mem::take(&mut connected) {
+            let reason = stream.err().map_or("the backend closed it".into(), |err| err.to_string());
+            eprintln!("events: no connection, will keep trying: {reason}");
         }
         std::thread::sleep(Duration::from_secs(2));
     }

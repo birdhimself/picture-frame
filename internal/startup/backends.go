@@ -15,8 +15,8 @@ import (
 	weathermock "github.com/MateEke/picture-frame/internal/weather/mock"
 )
 
-// NewDisplayController builds the production controller: wlopm (default) or
-// vcgencmd (legacy fkms).
+// NewDisplayController builds the production controller: wlopm (default),
+// vcgencmd (legacy fkms) or planes (plane-kiosk).
 func NewDisplayController(log *slog.Logger, cfg config.DisplayConfig) (displaypkg.Controller, error) {
 	switch cfg.Backend {
 	case "", config.DisplayBackendWlopm:
@@ -28,6 +28,9 @@ func NewDisplayController(log *slog.Logger, cfg config.DisplayConfig) (displaypk
 	case config.DisplayBackendVcgencmd:
 		log.Info("display: using vcgencmd (legacy fkms)")
 		return displayadapter.NewVcgencmd(), nil
+	case config.DisplayBackendPlanes:
+		log.Info("display: driven by plane-kiosk", "output", cfg.Output)
+		return displayadapter.NewPlanes(cfg.Output, log), nil
 	default:
 		return nil, fmt.Errorf("unknown display backend %q", cfg.Backend)
 	}
@@ -69,7 +72,8 @@ func WaitForSocket(ctx context.Context, path string, timeout, poll time.Duration
 	}
 }
 
-// NewRotator builds the wlr-randr rotator; nil on vcgencmd (nothing to rotate).
+// NewRotator builds the wlr-randr rotator; nil on the backends
+// without a compositor to rotate.
 func NewRotator(log *slog.Logger, cfg config.DisplayConfig) displaypkg.Rotator {
 	if cfg.Backend != "" && cfg.Backend != config.DisplayBackendWlopm {
 		return nil
