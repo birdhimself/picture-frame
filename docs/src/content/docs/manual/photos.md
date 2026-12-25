@@ -104,6 +104,7 @@ To show an iCloud shared album, switch the backend to **icloud** in **Settings â
 3. Set how often the frame reconciles with the album, then save and restart.
 
 The Images page works as it does for Immich. Live Photos show as stills, and videos are skipped.
+iPhone screenshots can look blurry, because Apple offers only a small preview of them.
 
 :::caution
 Anyone who has the link can open the album, and Apple also gives them the owner's name and email
