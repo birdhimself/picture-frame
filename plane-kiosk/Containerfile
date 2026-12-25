@@ -1,0 +1,38 @@
+# Cross-build environment for the original ARMv6 Pis (Pi 1, Zero W).
+#
+# Debian's own armhf cross toolchain can't be used: its C runtime files are
+# ARMv7 and crash on these chips. So clang links against a Raspbian sysroot,
+# which is built for ARMv6.
+FROM docker.io/library/debian:trixie
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        ca-certificates curl clang lld llvm libclang-dev cmake make pkgconf \
+        mmdebstrap qemu-user binutils file \
+    && rm -rf /var/lib/apt/lists/*
+
+# Trusted by HTTPS origin rather than by the archive key; fine for a prototype.
+RUN mmdebstrap --variant=extract --architectures=armhf --format=directory \
+        --include=libc6-dev,libgcc-14-dev,libstdc++-14-dev,libudev-dev,libinput-dev,libxkbcommon-dev,libgbm-dev,libdrm-dev,libegl-dev,libgles-dev,libwayland-dev,libseat-dev,libgl1-mesa-dri,libegl-mesa0,libfontconfig-dev \
+        trixie /sysroot \
+        "deb [trusted=yes] https://archive.raspbian.org/raspbian trixie main"
+
+# Normally made by the base-files package, which nothing above pulls in.
+RUN [ -e /sysroot/lib ] || ln -s usr/lib /sysroot/lib
+
+ENV RUSTUP_HOME=/opt/rust CARGO_HOME=/opt/cargo PATH=/opt/cargo/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+RUN curl -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal --target arm-unknown-linux-gnueabihf
+RUN chmod -R a+rwX /opt/cargo /opt/rust
+
+RUN printf '%s\n' '#!/bin/sh' \
+        'exec clang --target=arm-linux-gnueabihf -march=armv6 -mfpu=vfp -mfloat-abi=hard -marm --sysroot=/sysroot -fuse-ld=lld "$@"' \
+        > /usr/local/bin/armv6-cc && chmod +x /usr/local/bin/armv6-cc
+
+ENV CARGO_TARGET_ARM_UNKNOWN_LINUX_GNUEABIHF_LINKER=armv6-cc \
+    CARGO_TARGET_ARM_UNKNOWN_LINUX_GNUEABIHF_RUSTFLAGS="-Ctarget-cpu=arm1176jzf-s" \
+    CC_arm_unknown_linux_gnueabihf=armv6-cc \
+    AR_arm_unknown_linux_gnueabihf=llvm-ar \
+    PKG_CONFIG_ALLOW_CROSS=1 \
+    PKG_CONFIG_SYSROOT_DIR=/sysroot \
+    PKG_CONFIG_LIBDIR=/sysroot/usr/lib/arm-linux-gnueabihf/pkgconfig:/sysroot/usr/share/pkgconfig \
+    CARGO_HOME=/work/target/cargo-home
+WORKDIR /work
