@@ -69,19 +69,27 @@ func NewSyncer(log *slog.Logger, remote RemoteAlbum, lib *Library, root *os.Root
 	return s
 }
 
-// Run syncs immediately then on each interval (or on Trigger) until ctx is cancelled.
+// firstRetry is the wait after a failed sync. It doubles per failure up to the
+// interval: a slow boot recovers quickly, a dead link isn't hammered.
+const firstRetry = time.Minute
+
+// Run syncs immediately then an interval after each sync (or on Trigger) until
+// ctx is cancelled. Failed syncs retry sooner.
 func (s *Syncer) Run(ctx context.Context) {
-	s.syncOnce(ctx)
-	t := time.NewTicker(s.interval)
-	defer t.Stop()
+	retry := firstRetry
 	for {
+		wait := s.interval
+		if s.syncOnce(ctx) {
+			retry = firstRetry
+		} else {
+			wait = min(retry, s.interval)
+			retry = min(retry*2, s.interval)
+		}
 		select {
 		case <-ctx.Done():
 			return
-		case <-t.C:
-			s.syncOnce(ctx)
+		case <-time.After(wait):
 		case <-s.trigger:
-			s.syncOnce(ctx)
 		}
 	}
 }
@@ -126,18 +134,19 @@ func (s *Syncer) setPartial(count, failed int) {
 	s.status.LastError = fmt.Sprintf("downloads failed: %d", failed)
 }
 
-func (s *Syncer) syncOnce(ctx context.Context) {
+// syncOnce reports whether the whole album is in sync.
+func (s *Syncer) syncOnce(ctx context.Context) bool {
 	remote, err := s.remote.List(ctx)
 	if err != nil {
 		s.log.Warn("library: remote list failed (keeping cache)", "err", err)
 		s.setError(err)
-		return
+		return false
 	}
 	local, err := s.scanLocal()
 	if err != nil {
 		s.log.Error("library: local scan failed", "err", err)
 		s.setError(err)
-		return
+		return false
 	}
 
 	stale := local.staleAgainst(remote)
@@ -179,6 +188,7 @@ func (s *Syncer) syncOnce(ctx context.Context) {
 	} else {
 		s.setOK(len(remote))
 	}
+	return failed == 0
 }
 
 func (s *Syncer) showNext() {
