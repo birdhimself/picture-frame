@@ -22,11 +22,15 @@ import (
 )
 
 const (
-	defaultTimeout = 30 * time.Second
-	databasePath   = "/database/1/com.apple.photos.cloud/production"
-	resolveURL     = "https://ckdatabasews.icloud.com" + databasePath + "/public/records/resolve"
-	queryPath      = databasePath + "/shared/records/query"
-	photoIndex     = "CPLAssetAndMasterByAssetDateWithoutHiddenOrDeleted"
+	// A Pi Zero still busy booting can need well over Go's default 10s for a TLS
+	// handshake, so allow more and leave the request itself time on top.
+	handshakeTimeout = 30 * time.Second
+	requestTimeout   = time.Minute
+
+	databasePath = "/database/1/com.apple.photos.cloud/production"
+	resolveURL   = "https://ckdatabasews.icloud.com" + databasePath + "/public/records/resolve"
+	queryPath    = databasePath + "/shared/records/query"
+	photoIndex   = "CPLAssetAndMasterByAssetDateWithoutHiddenOrDeleted"
 
 	// Counts records, and each photo is two: a CPLAsset and its CPLMaster.
 	pageSize = 200
@@ -51,19 +55,29 @@ type Client struct {
 // Config configures the client.
 type Config struct {
 	AlbumGUID string       // see config.ICloudLibraryConfig.AlbumGUID
-	HTTP      *http.Client // optional override (defaults to a 30s-timeout client)
+	HTTP      *http.Client // optional override (defaults to one patient enough for a Pi Zero)
 	Logger    *slog.Logger // optional; defaults to a discard logger
 }
 
 func New(cfg Config) *Client {
 	c := &Client{guid: cfg.AlbumGUID, http: cfg.HTTP, log: cfg.Logger}
 	if c.http == nil {
-		c.http = &http.Client{Timeout: defaultTimeout}
+		c.http = defaultHTTPClient()
 	}
 	if c.log == nil {
 		c.log = slog.New(slog.DiscardHandler)
 	}
 	return c
+}
+
+func defaultHTTPClient() *http.Client {
+	client := &http.Client{Timeout: requestTimeout}
+	if base, ok := http.DefaultTransport.(*http.Transport); ok {
+		transport := base.Clone()
+		transport.TLSHandshakeTimeout = handshakeTimeout
+		client.Transport = transport
+	}
+	return client
 }
 
 // List returns the album's photos, skipping videos.
