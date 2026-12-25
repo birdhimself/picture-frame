@@ -25,12 +25,12 @@
 <div class="space-y-4">
 	<Field
 		label="Backend"
-		help="Choose fs to serve photos you upload, or immich to sync a shared Immich album."
+		help="Choose fs to serve photos you upload, or immich or icloud to sync a shared album."
 		changed={library.backend !== savedLibrary.backend}
 		onrevert={() => (library.backend = savedLibrary.backend)}
 	>
 		<select class="select" bind:value={library.backend} data-testid="library-backend">
-			{#each backends ?? ['fs', 'immich'] as b (b)}
+			{#each backends ?? ['fs', 'immich', 'icloud'] as b (b)}
 				<option value={b}>{b}</option>
 			{/each}
 		</select>
@@ -72,12 +72,39 @@
 			/>
 			<DurationSlider
 				label="Sync interval"
-				scale={DURATIONS.immichSync}
+				scale={DURATIONS.albumSync}
 				testid="immich-sync"
 				bind:value={library.immich.sync_interval}
 				saved={savedLibrary.immich.sync_interval}
 				changed={library.immich.sync_interval !== savedLibrary.immich.sync_interval}
 				onrevert={() => (library.immich.sync_interval = savedLibrary.immich.sync_interval)}
+			/>
+		</div>
+	{:else if library.backend === 'icloud'}
+		<div class="border-surface-300-700 space-y-4 border-l-2 pl-4">
+			<Field
+				label="Share URL"
+				help="Link to an iCloud shared album that anyone with the link can view."
+				error={errors?.share_url}
+				changed={library.icloud.share_url !== savedLibrary.icloud.share_url}
+				onrevert={() => (library.icloud.share_url = savedLibrary.icloud.share_url)}
+			>
+				<input
+					class="input"
+					type="url"
+					bind:value={library.icloud.share_url}
+					placeholder="https://photos.icloud.com/shared/album/…"
+					data-testid="library-share-url"
+				/>
+			</Field>
+			<DurationSlider
+				label="Sync interval"
+				scale={DURATIONS.albumSync}
+				testid="icloud-sync"
+				bind:value={library.icloud.sync_interval}
+				saved={savedLibrary.icloud.sync_interval}
+				changed={library.icloud.sync_interval !== savedLibrary.icloud.sync_interval}
+				onrevert={() => (library.icloud.sync_interval = savedLibrary.icloud.sync_interval)}
 			/>
 		</div>
 	{/if}

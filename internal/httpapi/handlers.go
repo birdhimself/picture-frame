@@ -166,7 +166,7 @@ func (s *server) updateAspect() bool {
 // --- Library ---
 
 type LibraryResponse struct {
-	Backend string       `json:"backend" doc:"Active library backend (fs or immich)"`
+	Backend string       `json:"backend" doc:"Active library backend (fs, immich or icloud)"`
 	Sync    *LibrarySync `json:"sync,omitempty" doc:"Sync status for remote backends"`
 }
 

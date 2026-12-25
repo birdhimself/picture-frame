@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { albumService } from '#lib/library.js';
 	import type { PageProps } from './$types';
 	import { onMount } from 'svelte';
 	import { Switch } from '@skeletonlabs/skeleton-svelte';
@@ -87,9 +88,7 @@
 		return 'all fresh';
 	}
 
-	const libraryValue = $derived(
-		data.config?.library.backend === 'immich' ? 'Immich' : 'Local photos'
-	);
+	const libraryValue = $derived(albumService(data.config?.library.backend) ?? 'Local photos');
 	// Flag a failing remote sync on the dashboard.
 	const librarySyncIssue = $derived(Boolean(data.library?.sync?.last_error));
 	const restartPending = $derived(data.config?.restart_pending ?? false);

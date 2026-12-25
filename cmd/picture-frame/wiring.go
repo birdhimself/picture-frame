@@ -14,6 +14,7 @@ import (
 	"github.com/MateEke/picture-frame/internal/httpapi"
 	"github.com/MateEke/picture-frame/internal/kioskwatch"
 	"github.com/MateEke/picture-frame/internal/library"
+	"github.com/MateEke/picture-frame/internal/library/adapter/icloud"
 	"github.com/MateEke/picture-frame/internal/library/adapter/immich"
 	"github.com/MateEke/picture-frame/internal/slideplan"
 	"github.com/MateEke/picture-frame/internal/slideshow"
@@ -119,31 +120,48 @@ func libraryBackend(cfg *config.Config) string {
 }
 
 func libraryDir(cfg *config.Config) string {
-	if libraryBackend(cfg) == config.BackendImmich {
-		return filepath.Join(cfg.Slideshow.ImagesDir, config.BackendImmich)
+	backend := libraryBackend(cfg)
+	if backend == config.BackendFS {
+		return cfg.Slideshow.ImagesDir
 	}
-	return cfg.Slideshow.ImagesDir
+	return filepath.Join(cfg.Slideshow.ImagesDir, backend)
 }
 
 // startLibrarySyncer starts the remote-backend syncer in a goroutine when one
 // is configured and returns it for status exposure. fs backend → (nil, nil).
 func startLibrarySyncer(ctx context.Context, log *slog.Logger, cfg *config.Config, lib *library.Library, root *os.Root, slides *slideshow.Slideshow, aspect *library.AspectStore) (*library.Syncer, error) {
-	if libraryBackend(cfg) != config.BackendImmich {
-		return nil, nil
-	}
-	client, err := immich.New(immich.Config{
-		ShareURL: cfg.Library.Immich.ShareURL,
-		Password: cfg.Library.Immich.SharePassword,
-		Logger:   log,
-	})
-	if err != nil {
+	remote, interval, err := remoteAlbum(log, cfg)
+	if remote == nil || err != nil {
 		return nil, err
 	}
-	interval := cfg.Library.Immich.SyncInterval.Duration
-	syncer := library.NewSyncer(log, client, lib, root, interval, slides, library.WithAspectStore(aspect))
+	syncer := library.NewSyncer(log, remote, lib, root, interval, slides, library.WithAspectStore(aspect))
 	go syncer.Run(ctx)
-	log.Info("library: immich syncer started", "interval", interval)
+	log.Info("library: syncer started", "backend", libraryBackend(cfg), "interval", interval)
 	return syncer, nil
+}
+
+// remoteAlbum builds the configured backend's client, or nil for the fs backend.
+func remoteAlbum(log *slog.Logger, cfg *config.Config) (library.RemoteAlbum, time.Duration, error) {
+	switch libraryBackend(cfg) {
+	case config.BackendImmich:
+		client, err := immich.New(immich.Config{
+			ShareURL: cfg.Library.Immich.ShareURL,
+			Password: cfg.Library.Immich.SharePassword,
+			Logger:   log,
+		})
+		if err != nil {
+			return nil, 0, err
+		}
+		return client, cfg.Library.Immich.SyncInterval.Duration, nil
+	case config.BackendICloud:
+		guid, err := cfg.Library.ICloud.AlbumGUID()
+		if err != nil {
+			return nil, 0, err
+		}
+		return icloud.New(icloud.Config{AlbumGUID: guid, Logger: log}), cfg.Library.ICloud.SyncInterval.Duration, nil
+	default:
+		return nil, 0, nil
+	}
 }
 
 // startUpdater wires the self-updater: real GitHub-backed adapters in production, a

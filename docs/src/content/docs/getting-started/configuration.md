@@ -53,7 +53,7 @@ interface, or remove it from the overrides file.
 ## When a restart is needed
 
 Most settings take effect as soon as you save them. A few (changing the display backend, or
-switching the photo library between local files and Immich) need a restart. The dashboard has a
+switching the photo library between local files, Immich, and iCloud) need a restart. The dashboard has a
 **Restart** button for exactly this. It restarts the program in place, without rebooting the Pi.
 
 ## Setting the admin password

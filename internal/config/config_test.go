@@ -147,6 +147,9 @@ func TestNormalizeFillsNonPositiveIntervals(t *testing.T) {
 	if cfg.Library.Immich.SyncInterval != def.Library.Immich.SyncInterval {
 		t.Errorf("immich.sync_interval: got %v, want %v", cfg.Library.Immich.SyncInterval, def.Library.Immich.SyncInterval)
 	}
+	if cfg.Library.ICloud.SyncInterval != def.Library.ICloud.SyncInterval {
+		t.Errorf("icloud.sync_interval: got %v, want %v", cfg.Library.ICloud.SyncInterval, def.Library.ICloud.SyncInterval)
+	}
 }
 
 func TestLoadAuthPasswordHash(t *testing.T) {
@@ -476,6 +479,25 @@ func TestValidateMqtt(t *testing.T) {
 	}
 }
 
+func TestICloudAlbumGUID(t *testing.T) {
+	cases := []struct{ url, want string }{
+		{"https://photos.icloud.com/shared/album/0aB_c-9", "0aB_c-9"},
+		{"https://photos.icloud.com/shared/album/0aB_c-9/", "0aB_c-9"},
+		{"http://photos.icloud.com/shared/album/abc", ""},
+		{"https://example.com/shared/album/abc", ""},
+		{"https://photos.icloud.com/shared/album/", ""},
+		{"https://photos.icloud.com/shared/album/abc/def", ""},
+		{"https://www.icloud.com/sharedalbum/#abc", ""},
+		{"https://photos.icloud.com/%zz", ""},
+	}
+	for _, tc := range cases {
+		got, err := config.ICloudLibraryConfig{ShareURL: tc.url}.AlbumGUID()
+		if got != tc.want || (err != nil) != (tc.want == "") {
+			t.Errorf("AlbumGUID(%q) = %q, %v; want %q", tc.url, got, err, tc.want)
+		}
+	}
+}
+
 func TestValidateLibrary(t *testing.T) {
 	cases := []struct {
 		name    string
@@ -490,7 +512,18 @@ func TestValidateLibrary(t *testing.T) {
 			"",
 		},
 		{"immich missing share_url", config.LibraryConfig{Backend: "immich"}, "share_url required"},
-		{"unknown backend", config.LibraryConfig{Backend: "icloud"}, "unknown backend"},
+		{"unknown backend", config.LibraryConfig{Backend: "flickr"}, "unknown backend"},
+		{
+			"icloud with share_url",
+			config.LibraryConfig{Backend: "icloud", ICloud: config.ICloudLibraryConfig{ShareURL: "https://photos.icloud.com/shared/album/abc"}},
+			"",
+		},
+		{"icloud missing share_url", config.LibraryConfig{Backend: "icloud"}, "share_url required"},
+		{
+			"icloud malformed share_url",
+			config.LibraryConfig{Backend: "icloud", ICloud: config.ICloudLibraryConfig{ShareURL: "https://example.com/abc"}},
+			"icloud.share_url must look like",
+		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

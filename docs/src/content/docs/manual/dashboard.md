@@ -27,8 +27,8 @@ where you can change it.
   under [Weather](/manual/weather/).
 - **Sensors.** How many sensors are configured and whether their readings are fresh. If any have
   stopped reporting, a count of stale ones shows here. See [Sensors](/manual/sensors/).
-- **Library.** Whether photos come from local uploads or Immich, with a warning if the last
-  Immich sync failed. Opens [Photos](/manual/photos/).
+- **Library.** Whether photos come from local uploads, Immich, or iCloud, with a warning if the last
+  album sync failed. Opens [Photos](/manual/photos/).
 
 ## Screen
 

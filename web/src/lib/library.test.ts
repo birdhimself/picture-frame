@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { loadLibrary, syncLibrary } from './library';
+import { albumService, loadLibrary, syncLibrary } from './library';
 
 const mockGetLibrary = vi.fn();
 const mockSyncLibrary = vi.fn();
@@ -26,6 +26,15 @@ vi.mock('./toaster', () => ({
 describe('library', () => {
 	afterEach(() => {
 		vi.clearAllMocks();
+	});
+
+	it.each([
+		['immich', 'Immich'],
+		['icloud', 'iCloud'],
+		['fs', null],
+		[undefined, null]
+	])('names the album service for %s', (backend, name) => {
+		expect(albumService(backend)).toBe(name);
 	});
 
 	it('returns parsed fs response', async () => {

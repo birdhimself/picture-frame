@@ -11,11 +11,13 @@
 	import { timeAgo } from '#lib/helpers.js';
 
 	let {
+		service,
 		sync,
 		shareUrl,
 		syncing,
 		onSync
 	}: {
+		service: string;
 		sync: LibrarySync | undefined;
 		shareUrl: string | null;
 		syncing: boolean;
@@ -41,7 +43,7 @@
 			return {
 				icon: CloudIcon,
 				tone: 'surface',
-				headline: 'Immich album',
+				headline: `${service} album`,
 				detail: 'Waiting for the first sync…'
 			};
 		}
@@ -56,7 +58,7 @@
 		return {
 			icon: CloudCheckIcon,
 			tone: 'success',
-			headline: 'Immich album',
+			headline: `${service} album`,
 			detail: `Synced ${timeAgo(sync.last_sync)}`
 		};
 	});
@@ -64,7 +66,7 @@
 	const Icon = $derived(view.icon);
 </script>
 
-<div class="card bg-surface-100-900 reveal space-y-4 p-6" data-testid="immich-status">
+<div class="card bg-surface-100-900 reveal space-y-4 p-6" data-testid="album-status">
 	<div class="flex items-center gap-4">
 		<div class="grid size-12 shrink-0 place-items-center rounded-full {toneClass[view.tone]}">
 			<Icon class="size-6" />
@@ -86,7 +88,7 @@
 	{/if}
 
 	<p class="text-surface-500-400 text-sm">
-		Photos are managed in your Immich album. Add or remove them there, and the frame keeps in sync.
+		Photos are managed in your {service} album. Add or remove them there, and the frame keeps in sync.
 	</p>
 
 	<div class="border-surface-200-800 flex flex-wrap items-center gap-2 border-t pt-4">
@@ -102,7 +104,7 @@
 		{/if}
 		<button
 			class="btn btn-sm preset-tonal-primary ml-auto flex items-center gap-1.5"
-			data-testid="immich-sync"
+			data-testid="album-sync"
 			onclick={onSync}
 			disabled={syncing}
 		>

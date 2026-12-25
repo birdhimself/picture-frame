@@ -524,6 +524,22 @@
         },
         "type": "object"
       },
+      "ICloudLibraryDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "share_url": {
+            "type": "string"
+          },
+          "sync_interval": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "share_url",
+          "sync_interval"
+        ],
+        "type": "object"
+      },
       "ImageItem": {
         "additionalProperties": false,
         "properties": {
@@ -712,9 +728,13 @@
           "backend": {
             "enum": [
               "fs",
-              "immich"
+              "immich",
+              "icloud"
             ],
             "type": "string"
+          },
+          "icloud": {
+            "$ref": "#/components/schemas/ICloudLibraryDTO"
           },
           "immich": {
             "$ref": "#/components/schemas/ImmichLibraryDTO"
@@ -722,7 +742,8 @@
         },
         "required": [
           "backend",
-          "immich"
+          "immich",
+          "icloud"
         ],
         "type": "object"
       },
@@ -739,7 +760,7 @@
             "type": "string"
           },
           "backend": {
-            "description": "Active library backend (fs or immich)",
+            "description": "Active library backend (fs, immich or icloud)",
             "type": "string"
           },
           "sync": {

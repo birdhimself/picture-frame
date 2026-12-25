@@ -44,7 +44,8 @@ const sampleConfig = {
 			share_url: '',
 			share_password_set: false,
 			sync_interval: ''
-		}
+		},
+		icloud: { share_url: '', sync_interval: '' }
 	},
 	sensors: null,
 	weather: {
@@ -120,7 +121,7 @@ describe('config', () => {
 			decoders: ['raw_float', 'raw_int'],
 			kinds: ['temperature', 'humidity', 'motion'],
 			units: ['standard', 'metric', 'imperial'],
-			backends: ['fs', 'immich'],
+			backends: ['fs', 'immich', 'icloud'],
 			sensor_types: ['ble', 'mqtt-subscriber', 'mock'],
 			address_types: ['random', 'public']
 		};

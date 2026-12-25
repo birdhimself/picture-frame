@@ -61,6 +61,16 @@ describe('images page load', () => {
 		expect(result).toMatchObject({ shareUrl: 'https://share', shuffleOn: false });
 	});
 
+	it('exposes the icloud share URL for the icloud backend', async () => {
+		mockLoadLibrary.mockResolvedValue({ backend: 'icloud' });
+		mockLoadConfig.mockResolvedValue({
+			library: { immich: { share_url: 'https://other' }, icloud: { share_url: 'https://share' } },
+			slideshow: { randomize: false }
+		});
+
+		expect(await load(event())).toMatchObject({ shareUrl: 'https://share' });
+	});
+
 	it('falls back to null shareUrl and false shuffleOn when config is null', async () => {
 		mockLoadLibrary.mockResolvedValue({ backend: 'immich' });
 		mockLoadConfig.mockResolvedValue(null);

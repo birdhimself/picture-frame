@@ -102,6 +102,15 @@ function sensorIssue(
 	return null;
 }
 
+// Mirrors config.ICloudLibraryConfig.AlbumGUID in the backend.
+function icloudUrlError(url: string): string | null {
+	const trimmed = url.trim();
+	if (!trimmed) return 'iCloud share URL is required.';
+	if (/^https:\/\/photos\.icloud\.com\/shared\/album\/[\w-]+\/?([?#].*)?$/.test(trimmed))
+		return null;
+	return 'Use a link like https://photos.icloud.com/shared/album/…';
+}
+
 // Mirrors the Go config.Validate(); issues are in page order.
 export function validate(cfg: ConfigResponseBody): ValidationResult {
 	const result: ValidationResult = {
@@ -131,6 +140,14 @@ export function validate(cfg: ConfigResponseBody): ValidationResult {
 	if (cfg.library.backend === 'immich' && !(cfg.library.immich.share_url ?? '').trim()) {
 		result.library.share_url = 'Share URL is required for the Immich backend.';
 		result.issues.push({ section: 'library', message: 'Library: Immich share URL is required.' });
+	}
+
+	if (cfg.library.backend === 'icloud') {
+		const urlErr = icloudUrlError(cfg.library.icloud.share_url);
+		if (urlErr) {
+			result.library.share_url = urlErr;
+			result.issues.push({ section: 'library', message: `Library: ${urlErr}` });
+		}
 	}
 
 	const latErr = rangeError(cfg.weather.lat, -90, 90, 'Latitude');

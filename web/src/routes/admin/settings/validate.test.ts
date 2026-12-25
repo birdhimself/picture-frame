@@ -107,6 +107,33 @@ describe('settings validate', () => {
 			expect(validate(cfg).library.share_url).toBeUndefined();
 		});
 
+		it.each([
+			['', 'iCloud share URL is required.'],
+			['  ', 'iCloud share URL is required.'],
+			['https://www.icloud.com/sharedalbum/#abc', 'Use a link like'],
+			['http://photos.icloud.com/shared/album/abc', 'Use a link like'],
+			['https://photos.icloud.com/shared/album/abc/def', 'Use a link like']
+		])('rejects the icloud share URL %j', (url, message) => {
+			const cfg = createEmptyConfig();
+			cfg.library.backend = 'icloud';
+			cfg.library.icloud.share_url = url;
+			const r = validate(cfg);
+			expect(r.library.share_url).toContain(message);
+			expect(r.issues).toEqual([
+				{ section: 'library', message: expect.stringContaining(`Library: ${message}`) }
+			]);
+		});
+
+		it.each([
+			'https://photos.icloud.com/shared/album/0aB_c-9',
+			' https://photos.icloud.com/shared/album/0aB_c-9/ '
+		])('accepts the icloud share URL %j', (url) => {
+			const cfg = createEmptyConfig();
+			cfg.library.backend = 'icloud';
+			cfg.library.icloud.share_url = url;
+			expect(validate(cfg).issues).toEqual([]);
+		});
+
 		it('surfaces the immich issue with its UI message', () => {
 			const cfg = createEmptyConfig();
 			cfg.library.backend = 'immich';

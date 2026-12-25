@@ -20,13 +20,13 @@
 	import { toaster } from '#lib/toaster.js';
 	import { bulkUploadMessage } from './uploadFeedback';
 	import { moveUp, moveDown, moveToStart, moveToEnd } from '#lib/reorder.js';
-	import { syncLibrary } from '#lib/library.js';
+	import { albumService, syncLibrary } from '#lib/library.js';
 	import { getSSEContext } from '#lib/sse.svelte.js';
 	import ConfirmDialog from '#lib/ConfirmDialog.svelte';
 	import Cropper from './components/Cropper.svelte';
 	import UploadDropzone from './components/UploadDropzone.svelte';
 	import UploadProgress from './components/UploadProgress.svelte';
-	import ImmichStatus from './components/ImmichStatus.svelte';
+	import AlbumStatus from './components/AlbumStatus.svelte';
 	import Lightbox from './components/Lightbox.svelte';
 
 	let { data }: PageProps = $props();
@@ -45,6 +45,7 @@
 	let syncing = $state(false);
 
 	const isFs = $derived(data.library?.backend === 'fs');
+	const service = $derived(albumService(data.library?.backend));
 	const shuffleOn = $derived(data.shuffleOn ?? false);
 	// On-screen photos to badge (a split slide shows two).
 	const onScreen = $derived(new Set(sse.image?.names ?? []));
@@ -154,7 +155,7 @@
 
 	function subtitle(): string {
 		if (data.library === null) return 'Manage the photos shown on your frame.';
-		if (data.library.backend === 'immich') return 'Your frame mirrors an Immich album.';
+		if (service) return `Your frame mirrors an ${service} album.`;
 		return 'Add photos and manage what plays on your frame.';
 	}
 
@@ -219,9 +220,9 @@
 		}
 	}
 
-	// Refresh Immich sync status periodically; pause while the tab is hidden.
+	// Refresh album sync status periodically; pause while the tab is hidden.
 	onMount(() => {
-		if (data.library?.backend !== 'immich') return;
+		if (!service) return;
 		const id = setInterval(() => {
 			if (document.visibilityState !== 'visible') return;
 			invalidate('/api/library');
@@ -360,8 +361,14 @@
 		{:else}
 			<div class="reveal"><UploadDropzone onFiles={handleFiles} /></div>
 		{/if}
-	{:else}
-		<ImmichStatus sync={data.library.sync} shareUrl={data.shareUrl} {syncing} onSync={handleSync} />
+	{:else if service}
+		<AlbumStatus
+			{service}
+			sync={data.library.sync}
+			shareUrl={data.shareUrl}
+			{syncing}
+			onSync={handleSync}
+		/>
 	{/if}
 
 	{#if data.images === null}
@@ -463,7 +470,7 @@
 		>
 			<ImageIcon class="size-8" />
 			<p class="font-medium">No photos yet</p>
-			<p class="text-sm">Add photos to your Immich album and they’ll appear here.</p>
+			<p class="text-sm">Add photos to your {service} album and they’ll appear here.</p>
 		</div>
 	{/if}
 </div>
