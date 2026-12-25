@@ -66,6 +66,9 @@ func (c *Config) Validate() error {
 
 func (s SlideshowConfig) validate() error {
 	// A factor <= 1 would classify every image as an outlier, pairing everything.
+	if s.MaxCrop < 0 || s.MaxCrop > 100 {
+		return fmt.Errorf("max_crop must be between 0 and 100, got %d", s.MaxCrop)
+	}
 	if s.SplitScreen && s.PairThreshold <= 1.0 {
 		return fmt.Errorf("pair_threshold must be > 1 when split_screen is enabled, got %v", s.PairThreshold)
 	}

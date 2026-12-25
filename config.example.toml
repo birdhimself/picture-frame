@@ -62,6 +62,9 @@ interval = "120s"
 images_dir = "images"
 # Randomize the slideshow order on each full cycle.
 randomize = false
+# How much of a photo may be cut off to fill the screen, in percent. Photos that
+# would lose more are shown whole, on a blurred background ("planes" backend only).
+max_crop = 30
 
 # Library backend
 

@@ -24,6 +24,9 @@ pub struct Kiosk {
     pub margins: Margins,
     /// The connector to use, e.g. `HDMI-A-1`.
     pub output: String,
+    /// How much of a photo may be cut off, in percent.
+    #[serde(default = "no_crop_limit")]
+    pub max_crop: u32,
 }
 
 #[derive(Debug, Clone, Default, Deserialize, PartialEq)]
@@ -90,6 +93,11 @@ pub enum Event {
     Image(Image),
     Screen(Screen),
     Ready,
+}
+
+/// For a backend that doesn't have the setting yet.
+fn no_crop_limit() -> u32 {
+    100
 }
 
 /// Go encodes a nil slice as null.
@@ -175,6 +183,7 @@ mod tests {
                 Event::Kiosk(Kiosk {
                     version: "v1".into(),
                     margins: Margins { top: 5, ..Default::default() },
+                    max_crop: 100,
                     ..Default::default()
                 }),
                 Event::Ready,

@@ -37,7 +37,13 @@ const sampleConfig = {
 		labels: { outside: '', inside: '', humidity: '' },
 		schedule: { off_at: '', on_at: '' }
 	},
-	slideshow: { interval: '2m', randomize: false, split_screen: true, images_dir: 'images' },
+	slideshow: {
+		interval: '2m',
+		randomize: false,
+		split_screen: true,
+		max_crop: 30,
+		images_dir: 'images'
+	},
 	library: {
 		backend: 'fs' as const,
 		immich: {

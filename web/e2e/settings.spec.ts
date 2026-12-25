@@ -482,6 +482,18 @@ test.describe('settings', () => {
 		await expect(settings.save).toBeEnabled();
 	});
 
+	test('crop limit is offered for the planes backend and saved', async ({ page, settings }) => {
+		await expect(settings.maxCrop).toBeHidden();
+		await settings.openSection('display');
+		await settings.backend.selectOption('planes');
+		await expect(settings.maxCrop).toHaveValue('30');
+		await settings.maxCrop.selectOption({ label: 'Never' });
+		await settings.save.click();
+		await expect(settings.saveBar).toBeHidden();
+		await page.reload();
+		await expect(settings.maxCrop).toHaveValue('0');
+	});
+
 	test('icloud backend requires a photos.icloud.com album link', async ({ settings }) => {
 		await settings.openSection('library');
 		await settings.libraryBackend.selectOption('icloud');

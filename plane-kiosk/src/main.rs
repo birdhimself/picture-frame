@@ -132,6 +132,7 @@ struct Request {
     names: Vec<String>,
     /// The parts of the picture the photos go to: left, top and size.
     panes: Vec<(u32, u32, Size)>,
+    max_crop: u32,
     picture: Picture,
 }
 
@@ -160,7 +161,7 @@ fn load(server: &Server, request: &mut Request, latest: &AtomicU64) -> io::Resul
         }
         for (photo, &(left, top, size)) in photos.iter().zip(&request.panes) {
             let target = Target { bytes, pitch, left, top, size };
-            photo::decode(photo, target, || latest.load(Ordering::Relaxed) != request.id)?;
+            photo::decode(photo, target, request.max_crop, || latest.load(Ordering::Relaxed) != request.id)?;
         }
         Ok::<_, io::Error>(())
     })??;
@@ -282,10 +283,14 @@ impl Kiosk {
                     println!("backend: updated to {}, restarting", settings.version);
                     std::process::exit(0);
                 }
-                let margins = self.settings.margins;
-                self.settings = settings;
-                if self.settings.margins != margins {
+                let previous = mem::replace(&mut self.settings, settings);
+                if self.settings.margins != previous.margins {
                     self.reset_stage()?;
+                } else if self.settings.max_crop != previous.max_crop && !self.shown.is_empty() {
+                    // Draw the current slide again, and fade over to that.
+                    let shown = mem::take(&mut self.shown);
+                    self.wanted.get_or_insert(shown);
+                    self.request_wanted()?;
                 }
             }
             Event::Sensor(sensor) => {
@@ -397,7 +402,7 @@ impl Kiosk {
         };
         self.loading = true;
         let panes = self.panes(names.len());
-        let _ = self.requests.send(Request { id, names, panes, picture });
+        let _ = self.requests.send(Request { id, names, panes, max_crop: self.settings.max_crop, picture });
         Ok(())
     }
 

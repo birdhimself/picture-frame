@@ -692,6 +692,10 @@
           "margins": {
             "$ref": "#/components/schemas/KioskMargins"
           },
+          "max_crop": {
+            "format": "int64",
+            "type": "integer"
+          },
           "output": {
             "type": "string"
           },
@@ -723,7 +727,8 @@
           "weather",
           "labels",
           "margins",
-          "output"
+          "output",
+          "max_crop"
         ],
         "type": "object"
       },
@@ -1276,6 +1281,13 @@
             "description": "Image advance interval, e.g. \"2m\"",
             "type": "string"
           },
+          "max_crop": {
+            "description": "Percentage of a photo that may be cut off to fill its space; beyond that it is shown whole (planes only)",
+            "format": "int64",
+            "maximum": 100,
+            "minimum": 0,
+            "type": "integer"
+          },
           "randomize": {
             "type": "boolean"
           },
@@ -1288,6 +1300,7 @@
           "interval",
           "randomize",
           "split_screen",
+          "max_crop",
           "images_dir"
         ],
         "type": "object"

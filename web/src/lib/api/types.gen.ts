@@ -266,6 +266,7 @@ export type KioskPayload = {
     labels: KioskLabels;
     locale: string;
     margins: KioskMargins;
+    max_crop: number;
     output: string;
     sensors: Array<string> | null;
     timezone: string;
@@ -510,6 +511,10 @@ export type SlideshowDto = {
      * Image advance interval, e.g. "2m"
      */
     interval: string;
+    /**
+     * Percentage of a photo that may be cut off to fill its space; beyond that it is shown whole (planes only)
+     */
+    max_crop: number;
     randomize: boolean;
     /**
      * Pair mismatched-orientation photos side-by-side
