@@ -251,8 +251,8 @@ test.describe('photos (immich backend)', () => {
 
 	test('shows a read-only immich view', async ({ page, photos }) => {
 		await page.goto('/admin/images');
-		await expect(photos.immichStatus).toBeVisible();
-		await expect(photos.immichSync).toBeVisible();
+		await expect(photos.albumStatus).toBeVisible();
+		await expect(photos.albumSync).toBeVisible();
 		await expect(photos.uploadInput).toHaveCount(0);
 		await expect(photos.selectButton).toHaveCount(0);
 	});

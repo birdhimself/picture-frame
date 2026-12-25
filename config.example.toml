@@ -66,6 +66,7 @@ randomize = false
 [library]
 # "fs" (default): local uploads via the admin page only.
 # "immich": sync from a shared Immich album; admin page becomes read-only.
+# "icloud": sync from a public iCloud shared album; read-only like immich.
 backend = "fs"
 
 # Immich backend (only used when backend = "immich").
@@ -79,6 +80,14 @@ backend = "fs"
 # share_url      = "https://photos.example.com/share/<key>"
 # share_password = ""           # leave empty if the share has no password
 # sync_interval  = "15m"        # how often to reconcile with the album
+
+# iCloud backend (only used when backend = "icloud").
+# The album must be viewable by anyone with the link. Apple has no official API
+# for this, so a change on their side can stop the sync; synced photos stay.
+#
+# [library.icloud]
+# share_url     = "https://photos.icloud.com/shared/album/<id>"
+# sync_interval = "15m"
 
 # Sensors, multiple [[sensor]] blocks allowed; each needs a unique id and type.
 

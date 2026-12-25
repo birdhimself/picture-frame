@@ -204,7 +204,7 @@ describe('duration', () => {
 					min: '1m',
 					max: '24h'
 				},
-				immichSync: {
+				albumSync: {
 					stops: ['5m', '10m', '15m', '30m', '1h', '2h', '6h', '12h', '24h'],
 					min: '1m',
 					max: '168h'

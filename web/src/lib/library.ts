@@ -58,3 +58,10 @@ export async function syncLibrary(
 	});
 	return true;
 }
+
+/** Display name of the album service behind a synced backend; null for local photos. */
+export function albumService(backend: string | undefined): string | null {
+	if (backend === 'immich') return 'Immich';
+	if (backend === 'icloud') return 'iCloud';
+	return null;
+}

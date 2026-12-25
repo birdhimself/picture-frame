@@ -133,7 +133,8 @@ describe('settings utils', () => {
 						share_password: '',
 						share_password_set: false,
 						sync_interval: '15m'
-					}
+					},
+					icloud: { share_url: '', sync_interval: '15m' }
 				},
 				sensors: [],
 				weather: {

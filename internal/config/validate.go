@@ -174,8 +174,14 @@ func (l LibraryConfig) validate() error {
 			return fmt.Errorf("immich.share_url required when backend is immich")
 		}
 		return nil
+	case BackendICloud:
+		if l.ICloud.ShareURL == "" {
+			return fmt.Errorf("icloud.share_url required when backend is icloud")
+		}
+		_, err := l.ICloud.AlbumGUID()
+		return err
 	default:
-		return fmt.Errorf("unknown backend %q (valid: %s, %s)", l.Backend, BackendFS, BackendImmich)
+		return fmt.Errorf("unknown backend %q (valid: %s, %s, %s)", l.Backend, BackendFS, BackendImmich, BackendICloud)
 	}
 }
 

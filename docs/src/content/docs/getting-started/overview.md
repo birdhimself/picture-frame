@@ -34,8 +34,8 @@ None of these are required. Each one adds a capability:
   when the room empties and wakes when you return.
 - **Temperature and humidity sensors** (Bluetooth or MQTT), so the overlay can show what it's
   actually like inside and out.
-- **An Immich shared-album link**, to pull photos straight from [Immich](https://immich.app)
-  instead of uploading them by hand.
+- **An Immich or iCloud shared-album link**, to pull photos straight from
+  [Immich](https://immich.app) or Apple Photos instead of uploading them by hand.
 - **An MQTT broker**, to join the frame to [Home Assistant](https://www.home-assistant.io).
 
 You can add any of these later from the admin interface. Nothing here has to be decided up front.

@@ -34,7 +34,7 @@ W driving an HD screen, and written in Go and Svelte.
 - **Motion-aware screen power:** the panel blanks when the room is empty and wakes on motion. A
   manual on/off override persists across restarts.
 - **Your photos, your way:** local uploads (cropped in the browser) or a synced
-  [Immich](https://immich.app) album.
+  [Immich](https://immich.app) or iCloud shared album.
 - **Two-way Home Assistant:** publishes sensor and screen state over MQTT with auto-discovery, and
   lets Home Assistant control the frame.
 - **Live overlay:** a localized clock and date, weather (OpenWeatherMap), and live Bluetooth or
@@ -42,7 +42,7 @@ W driving an HD screen, and written in Go and Svelte.
 - **Built-in Wi-Fi management:** including a self-hosted access-point fallback with a captive portal
   when no known network is in range.
 - **Local-first:** runs entirely on your LAN with no cloud account. The only things that reach the
-  internet are the optional weather feed and clock sync. Add an RTC module and it runs fully
+  internet are the optional weather feed, iCloud album sync, and clock sync. Add an RTC module and it runs fully
   offline, even air-gapped.
 - **Highly customizable:** every option is set from the admin interface and saved to a TOML file.
 

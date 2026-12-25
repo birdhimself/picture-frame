@@ -482,6 +482,18 @@ test.describe('settings', () => {
 		await expect(settings.save).toBeEnabled();
 	});
 
+	test('icloud backend requires a photos.icloud.com album link', async ({ settings }) => {
+		await settings.openSection('library');
+		await settings.libraryBackend.selectOption('icloud');
+		await expect(settings.save).toBeDisabled();
+
+		await settings.libraryShareUrl.fill('https://example.com/album');
+		await expect(settings.save).toBeDisabled();
+
+		await settings.libraryShareUrl.fill('https://photos.icloud.com/shared/album/example');
+		await expect(settings.save).toBeEnabled();
+	});
+
 	test('mqtt bridge needs a broker, then reveals HA fields that are required', async ({
 		settings
 	}) => {

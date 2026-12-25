@@ -72,6 +72,10 @@ func fullTestConfig() config.Config {
 				SharePassword: "secret-immich",
 				SyncInterval:  config.Duration{Duration: 15 * time.Minute},
 			},
+			ICloud: config.ICloudLibraryConfig{
+				ShareURL:     "https://photos.icloud.com/shared/album/example",
+				SyncInterval: config.Duration{Duration: 30 * time.Minute},
+			},
 		},
 		Sensors: []config.SensorConfig{
 			{
@@ -349,6 +353,7 @@ func TestApplyDTODurationParseErrors(t *testing.T) {
 		{"display.blank_after", func(d *ConfigDTO) { d.Display.BlankAfter = "bad" }},
 		{"slideshow.interval", func(d *ConfigDTO) { d.Slideshow.Interval = "bad" }},
 		{"library.immich.sync_interval", func(d *ConfigDTO) { d.Library.Immich.SyncInterval = "bad" }},
+		{"library.icloud.sync_interval", func(d *ConfigDTO) { d.Library.ICloud.SyncInterval = "bad" }},
 		{"sensors[0].poll_interval", func(d *ConfigDTO) { d.Sensors[0].PollInterval = "bad" }},
 		{"sensors[1].reset_after", func(d *ConfigDTO) { d.Sensors[1].ResetAfter = "bad" }},
 		{"weather.poll_interval", func(d *ConfigDTO) { d.Weather.PollInterval = "bad" }},
@@ -678,14 +683,15 @@ func TestApplyDTOTrimsWhitespace(t *testing.T) {
 	dto.Mqtt.Bridge.BaseTopic = " base "
 	dto.Mqtt.Bridge.DiscoveryPrefix = " homeassistant\n"
 	dto.Library.Immich.ShareURL = " https://immich.example/share/key "
+	dto.Library.ICloud.ShareURL = " https://photos.icloud.com/shared/album/key "
 
 	out, err := applyDTO(dto, current)
 	if err != nil {
 		t.Fatalf("applyDTO: %v", err)
 	}
 	m := out.Mqtt
-	got := []string{m.Broker, m.Username, m.ClientID, m.Bridge.NodeID, m.Bridge.BaseTopic, m.Bridge.DiscoveryPrefix, out.Library.Immich.ShareURL}
-	want := []string{"ssl://broker:8883", "user", "frame", "node", "base", "homeassistant", "https://immich.example/share/key"}
+	got := []string{m.Broker, m.Username, m.ClientID, m.Bridge.NodeID, m.Bridge.BaseTopic, m.Bridge.DiscoveryPrefix, out.Library.Immich.ShareURL, out.Library.ICloud.ShareURL}
+	want := []string{"ssl://broker:8883", "user", "frame", "node", "base", "homeassistant", "https://immich.example/share/key", "https://photos.icloud.com/shared/album/key"}
 	if !slices.Equal(got, want) {
 		t.Errorf("got %q, want %q", got, want)
 	}

@@ -3,7 +3,9 @@ package config
 import (
 	"errors"
 	"fmt"
+	"net/url"
 	"os"
+	"regexp"
 	"strings"
 	"time"
 
@@ -53,14 +55,16 @@ type UpdaterConfig struct {
 const (
 	BackendFS     = "fs"
 	BackendImmich = "immich"
+	BackendICloud = "icloud"
 )
 
 // LibraryConfig selects the image library backend. "fs" reads local uploads
-// from Slideshow.ImagesDir; "immich" syncs from a shared Immich album into
-// Slideshow.ImagesDir/immich/.
+// from Slideshow.ImagesDir; "immich" and "icloud" sync a shared album into a
+// subfolder of it named after the backend.
 type LibraryConfig struct {
-	Backend string              `toml:"backend"` // BackendFS (default) | BackendImmich
+	Backend string              `toml:"backend"` // BackendFS (default) | BackendImmich | BackendICloud
 	Immich  ImmichLibraryConfig `toml:"immich"`
+	ICloud  ICloudLibraryConfig `toml:"icloud"`
 }
 
 // ImmichLibraryConfig configures the Immich shared-link backend.
@@ -68,6 +72,26 @@ type ImmichLibraryConfig struct {
 	ShareURL      string   `toml:"share_url"`
 	SharePassword string   `toml:"share_password"`
 	SyncInterval  Duration `toml:"sync_interval"`
+}
+
+// ICloudLibraryConfig configures the public iCloud shared-album backend.
+type ICloudLibraryConfig struct {
+	ShareURL     string   `toml:"share_url"`
+	SyncInterval Duration `toml:"sync_interval"`
+}
+
+var icloudAlbumPathRe = regexp.MustCompile(`^/shared/album/([A-Za-z0-9_-]+)/?$`)
+
+// AlbumGUID extracts the album's identifier from ShareURL. The error leaves the
+// URL out, since anyone holding it can open the album.
+func (c ICloudLibraryConfig) AlbumGUID() (string, error) {
+	u, err := url.Parse(c.ShareURL)
+	if err == nil && u.Scheme == "https" && u.Host == "photos.icloud.com" {
+		if m := icloudAlbumPathRe.FindStringSubmatch(u.Path); m != nil {
+			return m[1], nil
+		}
+	}
+	return "", errors.New("icloud.share_url must look like https://photos.icloud.com/shared/album/<id>")
 }
 
 // MqttConfig is the broker connection shared by bridge and subscriber sources.
@@ -271,6 +295,7 @@ func defaults() Config {
 		Library: LibraryConfig{
 			Backend: BackendFS,
 			Immich:  ImmichLibraryConfig{SyncInterval: Duration{15 * time.Minute}},
+			ICloud:  ICloudLibraryConfig{SyncInterval: Duration{15 * time.Minute}},
 		},
 		Weather: WeatherConfig{
 			PollInterval:  Duration{10 * time.Minute},
@@ -317,6 +342,7 @@ func (c *Config) Normalize() {
 		{&c.Slideshow.Interval, &def.Slideshow.Interval},
 		{&c.Weather.PollInterval, &def.Weather.PollInterval},
 		{&c.Library.Immich.SyncInterval, &def.Library.Immich.SyncInterval},
+		{&c.Library.ICloud.SyncInterval, &def.Library.ICloud.SyncInterval},
 	} {
 		if d.dst.Duration <= 0 {
 			*d.dst = *d.def
@@ -328,6 +354,7 @@ func (c *Config) Normalize() {
 	}
 	for _, s := range []*string{
 		&c.Library.Immich.ShareURL,
+		&c.Library.ICloud.ShareURL,
 		&c.Mqtt.Broker,
 		&c.Mqtt.Username,
 		&c.Mqtt.ClientID,

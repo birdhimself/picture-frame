@@ -200,6 +200,11 @@ export type ErrorModel = {
     type?: string;
 };
 
+export type ICloudLibraryDto = {
+    share_url: string;
+    sync_interval: string;
+};
+
 export type ImageItem = {
     /**
      * A URL to the JSON Schema for this object.
@@ -268,7 +273,8 @@ export type KioskPayload = {
 };
 
 export type LibraryDto = {
-    backend: 'fs' | 'immich';
+    backend: 'fs' | 'immich' | 'icloud';
+    icloud: ICloudLibraryDto;
     immich: ImmichLibraryDto;
 };
 
@@ -278,7 +284,7 @@ export type LibraryResponse = {
      */
     readonly $schema?: string;
     /**
-     * Active library backend (fs or immich)
+     * Active library backend (fs, immich or icloud)
      */
     backend: string;
     /**
@@ -828,7 +834,7 @@ export type ImageItemWritable = {
 
 export type LibraryResponseWritable = {
     /**
-     * Active library backend (fs or immich)
+     * Active library backend (fs, immich or icloud)
      */
     backend: string;
     /**

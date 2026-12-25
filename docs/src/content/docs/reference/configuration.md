@@ -83,9 +83,9 @@ value skips that half; the two can't be equal. **(live)**
 
 See [Photos](/manual/photos/).
 
-| Key       | Type   | Default | Description                                                        |
-| --------- | ------ | ------- | ------------------------------------------------------------------ |
-| `backend` | string | `fs`    | `fs` for local uploads, or `immich` to sync a shared Immich album. |
+| Key       | Type   | Default | Description                                                             |
+| --------- | ------ | ------- | ----------------------------------------------------------------------- |
+| `backend` | string | `fs`    | `fs` for local uploads, or `immich` or `icloud` to sync a shared album. |
 
 ### `[library.immich]`
 
@@ -96,6 +96,15 @@ Used only when `backend = "immich"`.
 | `share_url`      | string   | (empty) | Immich shared-album link, `/share/<key>` or `/s/<slug>`. Required.       |
 | `share_password` | string   | (empty) | Share password, exchanged for a session token on Immich 2.6.0 and newer. |
 | `sync_interval`  | duration | `15m`   | How often to reconcile with the album.                                   |
+
+### `[library.icloud]`
+
+Used only when `backend = "icloud"`.
+
+| Key             | Type     | Default | Description                                                                        |
+| --------------- | -------- | ------- | ---------------------------------------------------------------------------------- |
+| `share_url`     | string   | (empty) | Public iCloud album link, `https://photos.icloud.com/shared/album/<id>`. Required. |
+| `sync_interval` | duration | `15m`   | How often to reconcile with the album.                                             |
 
 ## `[[sensor]]`
 

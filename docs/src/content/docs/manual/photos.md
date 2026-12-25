@@ -1,10 +1,10 @@
 ---
 title: Photos
-description: Add and manage the photos on the frame, from local uploads or a synced Immich album.
+description: Add and manage the photos on the frame, from local uploads or a synced Immich or iCloud album.
 ---
 
 The **Images** page is where the frame's photos live. What it shows depends on the photo
-library backend: local files you upload, or a synced [Immich](https://immich.app) album. You
+library backend: local files you upload, or a synced [Immich](https://immich.app) or iCloud shared album. You
 pick the backend in **Settings → Photo library** (see [Configuration basics](/getting-started/configuration/)).
 
 ## Local photos
@@ -62,7 +62,7 @@ saves the arrangement.
 The order you set is what plays when **Shuffle photos** is off (see
 [Slideshow & display](/manual/slideshow-display/#the-photo-rotation)), and **Done** restarts the
 frame on it right away. With shuffle on, a banner notes the order won't affect playback until you
-turn shuffle off. New uploads join the end. Arranging is for local photos; an Immich album keeps
+turn shuffle off. New uploads join the end. Arranging is for local photos; a synced album keeps
 its own order.
 
 To choose which two photos appear side by side under
@@ -94,8 +94,30 @@ parameter on every request. Either way, keep your Immich server behind TLS and a
 high-value password for the link.
 :::
 
+## Using an iCloud shared album
+
+To show an iCloud shared album, switch the backend to **icloud** in **Settings → Photo library**:
+
+1. In Apple Photos, let anyone with the link view the shared album, and copy its link.
+2. Paste the link, which looks like `https://photos.icloud.com/shared/album/<id>`, into the Photo
+   library settings. Older `icloud.com/sharedalbum/#…` links aren't supported.
+3. Set how often the frame reconciles with the album, then save and restart.
+
+The Images page works as it does for Immich. Live Photos show as stills, and videos are skipped.
+
+:::caution
+Anyone who has the link can open the album, and Apple also gives them the owner's name and email
+address and any location stored in the photos.
+:::
+
+:::note
+Apple has no official interface for this, so the frame reads the album the way Apple's own web
+viewer does. If Apple changes it, syncing can stop until an update; photos already on the frame keep
+playing.
+:::
+
 ## Where photos live
 
-Local uploads and the synced Immich cache both sit under the images directory
-(`slideshow.images_dir`, default `images`). The backend and Immich link are stored under
+Local uploads and synced album caches all sit under the images directory
+(`slideshow.images_dir`, default `images`). The backend and album link are stored under
 `[library]`. Every key is documented in the [configuration reference](/reference/configuration/).

@@ -123,8 +123,9 @@ type SlideshowDTO struct {
 
 // LibraryDTO maps config.LibraryConfig.
 type LibraryDTO struct {
-	Backend string           `json:"backend" enum:"fs,immich"`
+	Backend string           `json:"backend" enum:"fs,immich,icloud"`
 	Immich  ImmichLibraryDTO `json:"immich"`
+	ICloud  ICloudLibraryDTO `json:"icloud"`
 }
 
 // ImmichLibraryDTO maps config.ImmichLibraryConfig with the password as write-only.
@@ -133,6 +134,12 @@ type ImmichLibraryDTO struct {
 	SharePassword    string `json:"share_password,omitempty" doc:"Write-only; leave blank to keep current"`
 	SharePasswordSet bool   `json:"share_password_set" doc:"true if a password is stored; set false on PUT to clear"`
 	SyncInterval     string `json:"sync_interval"`
+}
+
+// ICloudLibraryDTO maps config.ICloudLibraryConfig.
+type ICloudLibraryDTO struct {
+	ShareURL     string `json:"share_url"`
+	SyncInterval string `json:"sync_interval"`
 }
 
 // WeatherDTO maps config.WeatherConfig with the API key as write-only.
@@ -229,6 +236,10 @@ func toDTO(cfg config.Config) ConfigDTO {
 				ShareURL:         cfg.Library.Immich.ShareURL,
 				SharePasswordSet: cfg.Library.Immich.SharePassword != "",
 				SyncInterval:     durString(cfg.Library.Immich.SyncInterval.Duration),
+			},
+			ICloud: ICloudLibraryDTO{
+				ShareURL:     cfg.Library.ICloud.ShareURL,
+				SyncInterval: durString(cfg.Library.ICloud.SyncInterval.Duration),
 			},
 		},
 		Sensors: sensors,
@@ -381,6 +392,12 @@ func applyLibraryDTO(dst *config.LibraryConfig, dto LibraryDTO) error {
 		return err
 	}
 	dst.Immich.SyncInterval = syncInterval
+	dst.ICloud.ShareURL = dto.ICloud.ShareURL
+	syncInterval, err = parseDuration(dto.ICloud.SyncInterval, "library.icloud.sync_interval")
+	if err != nil {
+		return err
+	}
+	dst.ICloud.SyncInterval = syncInterval
 	return nil
 }
 
