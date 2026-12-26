@@ -19,6 +19,10 @@ done
 [ "$(id -u)" -eq 0 ] || { echo "run this with sudo" >&2; exit 1; }
 [ -x ./plane-kiosk ] || { echo "plane-kiosk must be next to this script" >&2; exit 1; }
 unit="plane-kiosk-try"
+# The frame's user may not have access to this folder.
+program="$(mktemp /var/tmp/plane-kiosk-try.XXXXXX)"
+trap 'rm -f "$program"' EXIT
+install -m 0755 plane-kiosk "$program"
 # Memory a unit uses, in MB. Shared memory is split between the processes
 # sharing it, so that nothing is counted twice.
 memory() {
@@ -52,6 +56,7 @@ restore() {
     echo "restoring the browser..."
     systemctl stop "$unit.service" 2>/dev/null || true
     systemctl start labwc.service kiosk-browser.service
+    rm -f "$program"
 }
 
 user="$(systemctl show -p User --value labwc.service)"
@@ -65,7 +70,7 @@ trap restore EXIT INT TERM
 systemctl reset-failed "$unit.service" 2>/dev/null || true
 systemctl stop kiosk-browser.service labwc.service
 since="$(date '+%Y-%m-%d %H:%M:%S')"
-systemd-run --quiet --unit="$unit" --uid="$user" -p SupplementaryGroups=video "$PWD/plane-kiosk"
+systemd-run --quiet --unit="$unit" --uid="$user" -p SupplementaryGroups=video "$program"
 
 echo "starting the plane kiosk..."
 for _ in $(seq 90); do

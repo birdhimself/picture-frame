@@ -12,6 +12,7 @@ PartOf=labwc.service kiosk-backend.service
 # @@USER@@ is substituted by install.sh
 Type=simple
 User=@@USER@@
+NoNewPrivileges=true
 
 Environment=XDG_RUNTIME_DIR=/run/picture-frame
 Environment=WAYLAND_DISPLAY=wayland-0

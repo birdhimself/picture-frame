@@ -30,11 +30,22 @@ gotchas worth knowing when maintaining or debugging a deployment.
   systems, and the self-updater updates both together.
 
 `install.sh --switch-display <backend>` changes the backend of an installed frame and leaves everything
-else (hostname, hotspot, password) alone. It first installs `picture-frame` and `plane-kiosk` if they
-are next to its `deploy/` directory.
+else (hostname, hotspot, password) alone. It first installs `picture-frame` and `plane-kiosk`, from next
+to its `deploy/` directory if they are there, else from the latest release.
 
 Do **not** use `wlr-randr --off` for screen power: it disables the output, tearing it out of the
 layout (a modeset flash plus view-placement errors).
+
+## Service account
+
+Everything runs as `pictureframe`, a system account without a login, from `/var/lib/picture-frame`.
+Frames from before that run as a login account, from its home folder, until `install.sh
+--migrate-user` moves them. A plain re-run of the installer keeps the account and folder it finds in
+`kiosk-backend.service`.
+
+The account owns the install dir, because the self-updater replaces the programs in it. So root must
+not trust anything in there. `install.sh` takes unit files and polkit rules from the release it has just
+verified, and reads and writes the install dir as the service account (`as_user`, `put_file`).
 
 ## Notes and gotchas
 

@@ -21,12 +21,34 @@ That's the whole thing. The installer:
   [minisign](https://jedisct1.github.io/minisign/) signature and a SHA-256 checksum
 - installs the system packages and sets up the kiosk: the compositor, the browser, the
   background service, the hostname, and the display output
+- creates an account for the frame to run as, `pictureframe`, without a login or `sudo` rights
 - seeds a `config.toml` with sensible defaults
 - optionally configures a Wi-Fi recovery hotspot and an admin password
 
 It's safe to re-run: it re-applies the system setup but never overwrites an existing
 `config.toml`. A re-run also brings the installed release up to date, so the system setup it
 applies always matches the version it just installed.
+
+## Frames installed by an older version
+
+Older versions ran the frame as your own login account, from `~/picture-frame`. That keeps working,
+but if someone ever broke into the frame's web server, they could get at everything your account
+can, often including `sudo`. To move such a frame to an account of its own, run the installer
+once more, with this at the end instead of `| sudo bash`:
+
+```sh
+| sudo bash -s -- --migrate-user
+```
+
+It copies the settings and photos to `/var/lib/picture-frame`, changes the services over, and checks
+that the frame comes up. If it doesn't, everything is put back as it was. The screen is off
+meanwhile, for a minute or so, longer with many photos. Wi-Fi, hostname and password stay the same.
+
+- Your old folder is kept. It still has your photos and saved passwords, so delete it once you are
+  happy with the frame. The installer shows the command.
+- If `images_dir` points to a folder elsewhere, such as a USB drive, the photos stay there. The
+  installer stops before changing anything if the new account can't use them, and says what to do.
+- Scripts of your own that use `~/picture-frame` need the new path, and `sudo`.
 
 ## What it asks
 
@@ -86,6 +108,7 @@ The installer takes flags for unattended or customized setups. A few of the comm
 | `--switch-display <name>`                          | On an installed frame, change only the display backend.                                                                                                     |
 | `--ssid <name>` / `--ap-password <pw>` / `--no-ap` | Configure or disable the Wi-Fi recovery hotspot.                                                                                                            |
 | `--app-password <pw>`                              | Set the admin password non-interactively.                                                                                                                   |
+| `--migrate-user`                                   | Only move a frame from your login account to an account of its own.                                                                                         |
 | `--no-unattended-upgrades`                         | Skip enabling automatic OS security updates.                                                                                                                |
 | `--version <tag>`                                  | Install a specific release instead of the latest.                                                                                                           |
 | `--non-interactive`, `--yes`                       | Never prompt. Use flags and defaults only.                                                                                                                  |
