@@ -26,6 +26,18 @@ can watch traffic on your network can capture the password or the session cookie
 Treat the password as a deterrent. For genuine security, secure the network path, as below.
 :::
 
+## Without a password
+
+Anyone on your network can use the admin interface, but websites you visit can't reach it through
+your browser. For that, the frame only answers to its IP address, to names without a dot, and to
+names that home networks use, such as `pictureframe.local` or `pictureframe.lan`. To open it by
+another name, for example behind a reverse proxy, set a password or list the name in `config.toml`
+and restart:
+
+```toml
+allowed_hosts = ["frame.example.com"]
+```
+
 ## Setting a password
 
 Until you set one, the card shows an **Unprotected** warning. Enter a password, confirm it, and

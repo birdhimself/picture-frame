@@ -11,6 +11,11 @@ import (
 // Validate checks structural invariants; backends validate external references
 // (e.g. decoder names) at startup.
 func (c *Config) Validate() error {
+	for _, host := range c.AllowedHosts {
+		if u, err := url.Parse("http://" + host); err != nil || u.Host != host || u.Hostname() == "" {
+			return fmt.Errorf("allowed_hosts: %q is not a host name, e.g. frame.example.com", host)
+		}
+	}
 	seenID := map[string]bool{}
 	// A reused overlay key means two sensors would clobber each other on the kiosk.
 	keyOwner := map[string]string{}

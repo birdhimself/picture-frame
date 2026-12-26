@@ -216,6 +216,7 @@ func NewServer(cfg Config) http.Handler {
 	r := chi.NewRouter()
 	r.Use(middleware.Recoverer)
 	r.Use(markKioskOrigin)
+	r.Use(s.rejectForeignHosts(cfg.RunningConfig.AllowedHosts))
 	r.Use(s.rejectCrossOrigin)
 	r.Use(s.requireAuth)
 

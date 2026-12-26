@@ -93,7 +93,7 @@ func TestGetConfigReturnsDTO(t *testing.T) {
 	srv, _, _ := makeConfigServer(t, saved)
 
 	rec := httptest.NewRecorder()
-	srv.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/config", nil))
+	srv.ServeHTTP(rec, newRequest(http.MethodGet, "/api/config", nil))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status: got %d, want 200; body: %s", rec.Code, rec.Body)
 	}
@@ -116,7 +116,7 @@ func TestGetConfigReturnsDTO(t *testing.T) {
 func TestGetConfigRestartPendingFalseInitially(t *testing.T) {
 	srv, _, _ := makeConfigServer(t, defaultSaved())
 	rec := httptest.NewRecorder()
-	srv.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/config", nil))
+	srv.ServeHTTP(rec, newRequest(http.MethodGet, "/api/config", nil))
 
 	var body map[string]any
 	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
@@ -420,7 +420,7 @@ func TestPutConfigNilLiveConfigDoesNotPanic(t *testing.T) {
 func TestGetConfigMetaIncludesDecoders(t *testing.T) {
 	srv, _, _ := makeConfigServer(t, defaultSaved())
 	rec := httptest.NewRecorder()
-	srv.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/config/meta", nil))
+	srv.ServeHTTP(rec, newRequest(http.MethodGet, "/api/config/meta", nil))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status: %d", rec.Code)
 	}
@@ -458,7 +458,7 @@ func TestSystemRestartCalls202AndRestartSpy(t *testing.T) {
 	})
 
 	rec := httptest.NewRecorder()
-	srv.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/system/restart", nil))
+	srv.ServeHTTP(rec, newRequest(http.MethodPost, "/api/system/restart", nil))
 	if rec.Code != http.StatusAccepted {
 		t.Fatalf("status: got %d, want 202", rec.Code)
 	}
@@ -485,7 +485,7 @@ func TestSystemRestartTriggersReexec(t *testing.T) {
 	})
 
 	rec := httptest.NewRecorder()
-	srv.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/system/restart", nil))
+	srv.ServeHTTP(rec, newRequest(http.MethodPost, "/api/system/restart", nil))
 	if rec.Code != http.StatusAccepted {
 		t.Fatalf("status: got %d, want 202", rec.Code)
 	}
@@ -509,7 +509,7 @@ func TestSystemRestartErrorIsLogged(t *testing.T) {
 		Restart:       func() error { return restartErr },
 	})
 	rec := httptest.NewRecorder()
-	srv.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/system/restart", nil))
+	srv.ServeHTTP(rec, newRequest(http.MethodPost, "/api/system/restart", nil))
 	if rec.Code != http.StatusAccepted {
 		t.Fatalf("status: got %d, want 202", rec.Code)
 	}
@@ -527,7 +527,7 @@ func TestSystemRestartNilRestartReturns503(t *testing.T) {
 		// Restart is nil
 	})
 	rec := httptest.NewRecorder()
-	srv.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/system/restart", nil))
+	srv.ServeHTTP(rec, newRequest(http.MethodPost, "/api/system/restart", nil))
 	if rec.Code != http.StatusServiceUnavailable {
 		t.Fatalf("status: got %d, want 503", rec.Code)
 	}
@@ -540,7 +540,7 @@ func putBody(t *testing.T, saved config.Config, mutate func(*map[string]any)) []
 	// Use a temporary server just to GET the current config as a map.
 	tmpSrv, _, _ := makeConfigServer(t, saved)
 	rec := httptest.NewRecorder()
-	tmpSrv.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/config", nil))
+	tmpSrv.ServeHTTP(rec, newRequest(http.MethodGet, "/api/config", nil))
 	var dto map[string]any
 	if err := json.Unmarshal(rec.Body.Bytes(), &dto); err != nil {
 		t.Fatalf("putBody decode: %v", err)
@@ -555,7 +555,7 @@ func putBody(t *testing.T, saved config.Config, mutate func(*map[string]any)) []
 }
 
 func doJSONPut(srv http.Handler, path string, body []byte) *httptest.ResponseRecorder {
-	req := httptest.NewRequest(http.MethodPut, path, bytes.NewReader(body))
+	req := newRequest(http.MethodPut, path, bytes.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	rec := httptest.NewRecorder()
 	srv.ServeHTTP(rec, req)
@@ -566,7 +566,7 @@ func TestPutConfigBodyLimitRejectsOversized(t *testing.T) {
 	srv, _, _ := makeConfigServer(t, defaultSaved())
 	big := bytes.NewBufferString(`{"log_level":"` + strings.Repeat("x", 70*1024) + `"}`)
 	rec := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodPut, "/api/config", big)
+	req := newRequest(http.MethodPut, "/api/config", big)
 	req.Header.Set("Content-Type", "application/json")
 	srv.ServeHTTP(rec, req)
 	if rec.Code != http.StatusRequestEntityTooLarge {
@@ -603,7 +603,7 @@ func newMarginsHarness(t *testing.T, saved config.Config) marginsHarness {
 
 func (h marginsHarness) beat(t *testing.T, width, height int) {
 	t.Helper()
-	req := httptest.NewRequest(http.MethodPost, fmt.Sprintf("/api/heartbeat?width=%d&height=%d", width, height), nil)
+	req := newRequest(http.MethodPost, fmt.Sprintf("/api/heartbeat?width=%d&height=%d", width, height), nil)
 	req.RemoteAddr = "127.0.0.1:5000"
 	rec := httptest.NewRecorder()
 	h.srv.ServeHTTP(rec, req)

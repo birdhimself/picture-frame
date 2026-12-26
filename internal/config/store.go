@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"sync"
 
 	"github.com/pelletier/go-toml/v2"
@@ -62,6 +63,7 @@ func (s *Store) Update(fn func(*Config) error) error {
 
 func cloneConfig(c Config) Config {
 	out := c
+	out.AllowedHosts = slices.Clone(c.AllowedHosts)
 	if c.Sensors != nil {
 		out.Sensors = make([]SensorConfig, len(c.Sensors))
 		for i, s := range c.Sensors {

@@ -1050,3 +1050,28 @@ func TestValidateMaxCrop(t *testing.T) {
 		}
 	}
 }
+
+func TestAllowedHosts(t *testing.T) {
+	cases := []struct {
+		host string
+		ok   bool
+	}{
+		{" Frame.Example.com ", true}, // trimmed and lowercased on load
+		{"frame.example.com:8443", true},
+		{"https://frame.example.com", false},
+		{"frame.example.com/admin", false},
+		{"", false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.host, func(t *testing.T) {
+			cfg := config.Config{AllowedHosts: []string{tc.host}}
+			cfg.Normalize()
+			if err := cfg.Validate(); (err == nil) != tc.ok {
+				t.Errorf("Validate() = %v, want ok = %v", err, tc.ok)
+			}
+			if got, want := cfg.AllowedHosts[0], strings.ToLower(strings.TrimSpace(tc.host)); got != want {
+				t.Errorf("normalized to %q, want %q", got, want)
+			}
+		})
+	}
+}

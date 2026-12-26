@@ -16,11 +16,12 @@ duration strings, such as `500ms`, `120s`, `10m`, or `2h`.
 
 ## Top level
 
-| Key                 | Type   | Default | Description                                                                                    |
-| ------------------- | ------ | ------- | ---------------------------------------------------------------------------------------------- |
-| `addr`              | string | `:80`   | HTTP listen address. Port 80 keeps the hostname-only URL and the captive-portal probe working. |
-| `log_level`         | string | `info`  | Logging verbosity: `debug`, `info`, `warn`, or `error`. **(live)**                             |
-| `bluetooth_adapter` | string | `hci0`  | HCI device for Bluetooth [sensors](/manual/sensors/).                                          |
+| Key                 | Type   | Default | Description                                                                                                         |
+| ------------------- | ------ | ------- | ------------------------------------------------------------------------------------------------------------------- |
+| `addr`              | string | `:80`   | HTTP listen address. Port 80 keeps the hostname-only URL and the captive-portal probe working.                      |
+| `allowed_hosts`     | array  | (empty) | Extra names to open the admin interface by, needed only [without a password](/manual/security/#without-a-password). |
+| `log_level`         | string | `info`  | Logging verbosity: `debug`, `info`, `warn`, or `error`. **(live)**                                                  |
+| `bluetooth_adapter` | string | `hci0`  | HCI device for Bluetooth [sensors](/manual/sensors/).                                                               |
 
 ## `[display]`
 
