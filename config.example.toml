@@ -3,6 +3,11 @@
 # CAP_NET_BIND_SERVICE to bind it. Dev configs use :8080 so `go run` works unprivileged.
 addr = ":80"
 
+# Without an admin password, the web interface only opens by IP address or a local name
+# (such as pictureframe-XXXX.local), so that no website can take the frame over. List
+# other names you open it by here, for example behind a reverse proxy.
+# allowed_hosts = ["frame.example.com"]
+
 # HCI device to use for BLE sensors. Run "hciconfig -a" to list available
 # adapters. Default: "hci0" (built-in on most Pi models).
 # bluetooth_adapter = "hci0"

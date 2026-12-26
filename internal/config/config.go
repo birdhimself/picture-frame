@@ -27,7 +27,10 @@ type AuthConfig struct {
 
 // Config holds all runtime configuration for the application.
 type Config struct {
-	Addr             string          `toml:"addr"`
+	Addr string `toml:"addr"`
+	// AllowedHosts are extra names the web UI may be opened by. omitempty: a UI save
+	// without any must not mask a later edit of config.toml.
+	AllowedHosts     []string        `toml:"allowed_hosts,omitempty"`
 	LogLevel         string          `toml:"log_level"`         // "debug", "info", "warn", "error"; default "info"
 	BluetoothAdapter string          `toml:"bluetooth_adapter"` // HCI device ID, e.g. "hci0" or "hci1"
 	Display          DisplayConfig   `toml:"display"`
@@ -356,6 +359,9 @@ func (c *Config) Normalize() {
 	m := &c.Display.Margins
 	for _, px := range []*int{&m.Top, &m.Right, &m.Bottom, &m.Left} {
 		*px = max(*px, 0)
+	}
+	for i, host := range c.AllowedHosts {
+		c.AllowedHosts[i] = strings.ToLower(strings.TrimSpace(host))
 	}
 	for _, s := range []*string{
 		&c.Library.Immich.ShareURL,

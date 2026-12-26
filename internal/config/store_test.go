@@ -123,6 +123,7 @@ func TestStoreConcurrentUpdates(t *testing.T) {
 // Fails if a new reference-typed Config field isn't deep-copied by cloneConfig.
 func TestCloneConfigCoversEveryReferenceField(t *testing.T) {
 	deepCopied := map[string]bool{
+		"Config.AllowedHosts":          true,
 		"Config.Sensors":               true,
 		"SensorConfig.Characteristics": true,
 		"SensorConfig.MockReadings":    true,

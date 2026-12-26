@@ -1,10 +1,6 @@
 package httpapi
 
-import (
-	"net/http"
-
-	"github.com/MateEke/picture-frame/internal/wifi"
-)
+import "net/http"
 
 var captiveProbes = []string{
 	"/generate_204",        // Android / Chrome
@@ -21,7 +17,7 @@ const captiveRedirectHTML = `<!DOCTYPE html>
 
 func (s *server) handleCaptiveProbe(w http.ResponseWriter, r *http.Request) {
 	path := r.URL.Path
-	if s.wifiMgr != nil && s.wifiMgr.Status().Mode == wifi.ModeAP {
+	if s.hotspotActive() {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-store")
 		w.WriteHeader(http.StatusOK)

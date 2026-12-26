@@ -71,7 +71,7 @@ func sessionFromResponse(rec *httptest.ResponseRecorder) *http.Cookie {
 func TestGatedRouteOpenWhenNoPassword(t *testing.T) {
 	srv := authServer(t, "", nil)
 	rec := httptest.NewRecorder()
-	srv.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/screen", nil))
+	srv.ServeHTTP(rec, newRequest(http.MethodGet, "/api/screen", nil))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("opt-in off should pass through: got %d", rec.Code)
 	}
@@ -80,7 +80,7 @@ func TestGatedRouteOpenWhenNoPassword(t *testing.T) {
 func TestGatedRouteRejectsWithoutCookie(t *testing.T) {
 	srv := authServer(t, hashFor(t, "pw"), nil)
 	rec := httptest.NewRecorder()
-	srv.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/screen", nil))
+	srv.ServeHTTP(rec, newRequest(http.MethodGet, "/api/screen", nil))
 	if rec.Code != http.StatusUnauthorized {
 		t.Fatalf("got %d, want 401", rec.Code)
 	}
@@ -89,7 +89,7 @@ func TestGatedRouteRejectsWithoutCookie(t *testing.T) {
 func TestGatedRouteAcceptsValidCookie(t *testing.T) {
 	hash := hashFor(t, "pw")
 	srv := authServer(t, hash, nil)
-	req := httptest.NewRequest(http.MethodGet, "/api/screen", nil)
+	req := newRequest(http.MethodGet, "/api/screen", nil)
 	addSession(req, validToken(hash))
 	rec := httptest.NewRecorder()
 	srv.ServeHTTP(rec, req)
@@ -100,7 +100,7 @@ func TestGatedRouteAcceptsValidCookie(t *testing.T) {
 
 func TestGatedRouteRejectsInvalidCookie(t *testing.T) {
 	srv := authServer(t, hashFor(t, "pw"), nil)
-	req := httptest.NewRequest(http.MethodGet, "/api/screen", nil)
+	req := newRequest(http.MethodGet, "/api/screen", nil)
 	addSession(req, "garbage")
 	rec := httptest.NewRecorder()
 	srv.ServeHTTP(rec, req)
@@ -113,7 +113,7 @@ func TestAuthRoutesAndHealthNotGated(t *testing.T) {
 	srv := authServer(t, hashFor(t, "pw"), nil)
 	for _, path := range []string{"/healthz", "/api/auth/status"} {
 		rec := httptest.NewRecorder()
-		srv.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+		srv.ServeHTTP(rec, newRequest(http.MethodGet, path, nil))
 		if rec.Code == http.StatusUnauthorized {
 			t.Errorf("%s must not be gated, got 401", path)
 		}
@@ -124,7 +124,7 @@ func TestLoginSuccessSetsCookie(t *testing.T) {
 	hash := hashFor(t, "pw")
 	srv := authServer(t, hash, nil)
 	rec := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodPost, "/api/auth/login", bytes.NewBufferString(`{"password":"pw"}`))
+	req := newRequest(http.MethodPost, "/api/auth/login", bytes.NewBufferString(`{"password":"pw"}`))
 	req.Header.Set("Content-Type", "application/json")
 	srv.ServeHTTP(rec, req)
 	if rec.Code != http.StatusNoContent {
@@ -142,7 +142,7 @@ func TestLoginSuccessSetsCookie(t *testing.T) {
 func TestLoginWrongPassword(t *testing.T) {
 	srv := authServer(t, hashFor(t, "pw"), nil)
 	rec := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodPost, "/api/auth/login", bytes.NewBufferString(`{"password":"nope"}`))
+	req := newRequest(http.MethodPost, "/api/auth/login", bytes.NewBufferString(`{"password":"nope"}`))
 	req.Header.Set("Content-Type", "application/json")
 	srv.ServeHTTP(rec, req)
 	if rec.Code != http.StatusUnauthorized {
@@ -156,7 +156,7 @@ func TestLoginWrongPassword(t *testing.T) {
 func TestLoginWhenNoPasswordSet(t *testing.T) {
 	srv := authServer(t, "", nil)
 	rec := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodPost, "/api/auth/login", bytes.NewBufferString(`{"password":"x"}`))
+	req := newRequest(http.MethodPost, "/api/auth/login", bytes.NewBufferString(`{"password":"x"}`))
 	req.Header.Set("Content-Type", "application/json")
 	srv.ServeHTTP(rec, req)
 	if rec.Code != http.StatusUnauthorized {
@@ -168,7 +168,7 @@ func TestStatusReportsState(t *testing.T) {
 	// no password
 	srv := authServer(t, "", nil)
 	rec := httptest.NewRecorder()
-	srv.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/auth/status", nil))
+	srv.ServeHTTP(rec, newRequest(http.MethodGet, "/api/auth/status", nil))
 	if body := rec.Body.String(); !strings.Contains(body, `"required":false`) || !strings.Contains(body, `"authenticated":false`) {
 		t.Fatalf("no-password status: %s", body)
 	}
@@ -177,13 +177,13 @@ func TestStatusReportsState(t *testing.T) {
 	hash := hashFor(t, "pw")
 	srv = authServer(t, hash, nil)
 	rec = httptest.NewRecorder()
-	srv.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/auth/status", nil))
+	srv.ServeHTTP(rec, newRequest(http.MethodGet, "/api/auth/status", nil))
 	if body := rec.Body.String(); !strings.Contains(body, `"required":true`) || !strings.Contains(body, `"authenticated":false`) {
 		t.Fatalf("password-no-cookie status: %s", body)
 	}
 
 	// password set, valid cookie
-	req := httptest.NewRequest(http.MethodGet, "/api/auth/status", nil)
+	req := newRequest(http.MethodGet, "/api/auth/status", nil)
 	addSession(req, validToken(hash))
 	rec = httptest.NewRecorder()
 	srv.ServeHTTP(rec, req)
@@ -195,7 +195,7 @@ func TestStatusReportsState(t *testing.T) {
 func TestLogoutClearsCookie(t *testing.T) {
 	srv := authServer(t, hashFor(t, "pw"), nil)
 	rec := httptest.NewRecorder()
-	srv.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/auth/logout", nil))
+	srv.ServeHTTP(rec, newRequest(http.MethodPost, "/api/auth/logout", nil))
 	if rec.Code != http.StatusNoContent {
 		t.Fatalf("got %d, want 204", rec.Code)
 	}
@@ -215,7 +215,7 @@ func TestSetPasswordInitial(t *testing.T) {
 	srv := authServer(t, "", config.NewStore(config.Config{}, overrides))
 
 	rec := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodPost, "/api/auth/password", bytes.NewBufferString(`{"new":"newpw"}`))
+	req := newRequest(http.MethodPost, "/api/auth/password", bytes.NewBufferString(`{"new":"newpw"}`))
 	req.Header.Set("Content-Type", "application/json")
 	srv.ServeHTTP(rec, req)
 	if rec.Code != http.StatusNoContent {
@@ -234,7 +234,7 @@ func TestSetPasswordInitial(t *testing.T) {
 
 	// the gate is now active for a fresh request with no cookie
 	rec = httptest.NewRecorder()
-	srv.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/screen", nil))
+	srv.ServeHTTP(rec, newRequest(http.MethodGet, "/api/screen", nil))
 	if rec.Code != http.StatusUnauthorized {
 		t.Errorf("gate should be active after setting a password, got %d", rec.Code)
 	}
@@ -247,7 +247,7 @@ func TestChangePasswordRequiresCurrent(t *testing.T) {
 
 	post := func(body string) int {
 		rec := httptest.NewRecorder()
-		req := httptest.NewRequest(http.MethodPost, "/api/auth/password", bytes.NewBufferString(body))
+		req := newRequest(http.MethodPost, "/api/auth/password", bytes.NewBufferString(body))
 		req.Header.Set("Content-Type", "application/json")
 		srv.ServeHTTP(rec, req)
 		return rec.Code
@@ -263,7 +263,7 @@ func TestChangePasswordRequiresCurrent(t *testing.T) {
 	// old password no longer logs in; new one does
 	login := func(pw string) int {
 		rec := httptest.NewRecorder()
-		req := httptest.NewRequest(http.MethodPost, "/api/auth/login", bytes.NewBufferString(`{"password":"`+pw+`"}`))
+		req := newRequest(http.MethodPost, "/api/auth/login", bytes.NewBufferString(`{"password":"`+pw+`"}`))
 		req.Header.Set("Content-Type", "application/json")
 		srv.ServeHTTP(rec, req)
 		return rec.Code
@@ -282,7 +282,7 @@ func TestDisablePassword(t *testing.T) {
 	srv := authServer(t, hashFor(t, "old"), config.NewStore(config.Config{Auth: config.AuthConfig{PasswordHash: hashFor(t, "old")}}, overrides))
 
 	rec := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodPost, "/api/auth/password", bytes.NewBufferString(`{"current":"old","new":""}`))
+	req := newRequest(http.MethodPost, "/api/auth/password", bytes.NewBufferString(`{"current":"old","new":""}`))
 	req.Header.Set("Content-Type", "application/json")
 	srv.ServeHTTP(rec, req)
 	if rec.Code != http.StatusNoContent {
@@ -294,7 +294,7 @@ func TestDisablePassword(t *testing.T) {
 
 	// gate is off again
 	rec = httptest.NewRecorder()
-	srv.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/screen", nil))
+	srv.ServeHTTP(rec, newRequest(http.MethodGet, "/api/screen", nil))
 	if rec.Code != http.StatusOK {
 		t.Errorf("gate should be off after disable, got %d", rec.Code)
 	}
@@ -305,7 +305,7 @@ func TestSetPasswordTooLong(t *testing.T) {
 	overrides := filepath.Join(dir, "overrides.toml")
 	srv := authServer(t, "", config.NewStore(config.Config{}, overrides))
 	rec := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodPost, "/api/auth/password",
+	req := newRequest(http.MethodPost, "/api/auth/password",
 		bytes.NewBufferString(`{"new":"`+strings.Repeat("x", 73)+`"}`))
 	req.Header.Set("Content-Type", "application/json")
 	srv.ServeHTTP(rec, req)
@@ -318,7 +318,7 @@ func TestSetPasswordSaveError(t *testing.T) {
 	// Pointing the overrides path at a directory makes the write fail.
 	srv := authServer(t, "", config.NewStore(config.Config{}, t.TempDir()))
 	rec := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodPost, "/api/auth/password", bytes.NewBufferString(`{"new":"pw"}`))
+	req := newRequest(http.MethodPost, "/api/auth/password", bytes.NewBufferString(`{"new":"pw"}`))
 	req.Header.Set("Content-Type", "application/json")
 	srv.ServeHTTP(rec, req)
 	if rec.Code != http.StatusInternalServerError {
@@ -332,7 +332,7 @@ func TestChangePasswordNotRestartPending(t *testing.T) {
 	srv := authServer(t, "", config.NewStore(config.Config{}, overrides))
 
 	rec := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodPost, "/api/auth/password", bytes.NewBufferString(`{"new":"pw"}`))
+	req := newRequest(http.MethodPost, "/api/auth/password", bytes.NewBufferString(`{"new":"pw"}`))
 	req.Header.Set("Content-Type", "application/json")
 	srv.ServeHTTP(rec, req)
 
@@ -343,7 +343,7 @@ func TestChangePasswordNotRestartPending(t *testing.T) {
 		t.Fatal("set-password should have issued a session cookie")
 		return
 	}
-	cfgReq := httptest.NewRequest(http.MethodGet, "/api/config", nil)
+	cfgReq := newRequest(http.MethodGet, "/api/config", nil)
 	addSession(cfgReq, session.Value)
 	out := httptest.NewRecorder()
 	srv.ServeHTTP(out, cfgReq)
@@ -377,7 +377,7 @@ func mediaServer(t *testing.T, hash string) http.Handler {
 
 func imgCode(t *testing.T, srv http.Handler, remoteAddr, token string) int {
 	t.Helper()
-	req := httptest.NewRequest(http.MethodGet, "/img/missing.jpg", nil)
+	req := newRequest(http.MethodGet, "/img/missing.jpg", nil)
 	req.RemoteAddr = remoteAddr
 	if token != "" {
 		addSession(req, token)
@@ -419,7 +419,7 @@ func TestKioskMediaGating(t *testing.T) {
 
 func heartbeatCode(t *testing.T, srv http.Handler, remoteAddr, token string) int {
 	t.Helper()
-	req := httptest.NewRequest(http.MethodPost, "/api/heartbeat", nil)
+	req := newRequest(http.MethodPost, "/api/heartbeat", nil)
 	req.RemoteAddr = remoteAddr
 	if token != "" {
 		addSession(req, token)
@@ -470,7 +470,7 @@ func TestEventsRemoteRequiresAuth(t *testing.T) {
 	srv := mediaServer(t, hashFor(t, "pw"))
 	ctx, cancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
 	defer cancel()
-	req := httptest.NewRequest(http.MethodGet, "/events", nil).WithContext(ctx)
+	req := newRequest(http.MethodGet, "/events", nil).WithContext(ctx)
 	req.RemoteAddr = "192.168.1.5:5000"
 	rec := httptest.NewRecorder()
 	srv.ServeHTTP(rec, req)
@@ -485,7 +485,7 @@ func TestEventsLoopbackBypassesAuth(t *testing.T) {
 	srv := mediaServer(t, hashFor(t, "pw"))
 	ctx, cancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
 	defer cancel()
-	req := httptest.NewRequest(http.MethodGet, "/events", nil).WithContext(ctx)
+	req := newRequest(http.MethodGet, "/events", nil).WithContext(ctx)
 	req.RemoteAddr = "127.0.0.1:5000"
 	rec := httptest.NewRecorder()
 	srv.ServeHTTP(rec, req)
@@ -501,7 +501,7 @@ func TestAuthBodyLimitRejectsOversized(t *testing.T) {
 	big := `{"password":"` + strings.Repeat("x", 5000) + `"}`
 	for _, path := range []string{"/api/auth/login", "/api/auth/password"} {
 		rec := httptest.NewRecorder()
-		req := httptest.NewRequest(http.MethodPost, path, bytes.NewBufferString(big))
+		req := newRequest(http.MethodPost, path, bytes.NewBufferString(big))
 		req.Header.Set("Content-Type", "application/json")
 		srv.ServeHTTP(rec, req)
 		if rec.Code != http.StatusRequestEntityTooLarge {
@@ -512,7 +512,7 @@ func TestAuthBodyLimitRejectsOversized(t *testing.T) {
 
 func postCode(t *testing.T, srv http.Handler, path, remoteAddr, token string) int {
 	t.Helper()
-	req := httptest.NewRequest(http.MethodPost, path, nil)
+	req := newRequest(http.MethodPost, path, nil)
 	req.RemoteAddr = remoteAddr
 	if token != "" {
 		addSession(req, token)
@@ -557,7 +557,7 @@ func TestProxiedLoopbackNeedsSession(t *testing.T) {
 	code := func(method, path, header, value, token string) int {
 		ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
 		defer cancel()
-		req := httptest.NewRequest(method, path, nil).WithContext(ctx)
+		req := newRequest(method, path, nil).WithContext(ctx)
 		req.RemoteAddr = "127.0.0.1:5000"
 		req.Header.Set(header, value)
 		if token != "" {
@@ -587,7 +587,7 @@ func TestPowerRoutesAreGated(t *testing.T) {
 	srv := authServer(t, hashFor(t, "pw"), nil)
 	for _, path := range []string{"/api/system/reboot", "/api/system/shutdown"} {
 		rec := httptest.NewRecorder()
-		req := httptest.NewRequest(http.MethodPost, path, nil)
+		req := newRequest(http.MethodPost, path, nil)
 		req.RemoteAddr = "127.0.0.1:54321" // loopback must not buy an exemption
 		srv.ServeHTTP(rec, req)
 		if rec.Code != http.StatusUnauthorized {

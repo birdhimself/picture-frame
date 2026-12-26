@@ -39,6 +39,9 @@ that. A few behaviors are intentional, documented design rather than vulnerabili
 - **First-come admin password.** Until an admin password is set, anyone who can reach the
   interface can set it. Set one promptly; the installer prompts for it.
 
+Other websites are not part of that: requests they send through a visitor's browser are refused, with
+or without a password.
+
 These are covered in the [Security guide](https://pictureframe.ekemate.hu/manual/security/).
 Reports that only restate them are out of scope. In scope: bypassing a configured password, the
 update signature check, or the Wi-Fi credential handling.

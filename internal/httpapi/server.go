@@ -216,6 +216,8 @@ func NewServer(cfg Config) http.Handler {
 	r := chi.NewRouter()
 	r.Use(middleware.Recoverer)
 	r.Use(markKioskOrigin)
+	r.Use(s.rejectForeignHosts(cfg.RunningConfig.AllowedHosts))
+	r.Use(s.rejectCrossOrigin(cfg.RunningConfig.AllowedHosts))
 	r.Use(s.requireAuth)
 
 	humaConfig := huma.DefaultConfig("Picture Frame", "1.0.0")
