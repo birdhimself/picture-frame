@@ -723,3 +723,31 @@ func TestPutConfigRejectsNegativeMargin(t *testing.T) {
 		}
 	}
 }
+
+func TestPutConfigScreenModeIsLive(t *testing.T) {
+	saved := defaultSaved()
+	srv, lc, restartCalls := makeConfigServer(t, saved)
+
+	// Toggling split-screen re-plans live (ApplyLive → Slideshow.Apply); never a restart.
+	body := putBody(t, saved, func(dto *map[string]any) {
+		display := (*dto)["display"].(map[string]any)
+		display["mode"], display["shape"] = "1920x1280@59", "3:2"
+	})
+	rec := doJSONPut(srv, "/api/config", body)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status: got %d; body: %s", rec.Code, rec.Body)
+	}
+	if lc.calls.Load() != 1 {
+		t.Errorf("ApplyLive: called %d times, want 1", lc.calls.Load())
+	}
+	if restartCalls.Load() != 0 {
+		t.Error("Restart must not be called on PUT")
+	}
+	var resp map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if resp["restart_pending"] != false {
+		t.Errorf("mode and shape change: restart_pending must be false, got %v", resp["restart_pending"])
+	}
+}

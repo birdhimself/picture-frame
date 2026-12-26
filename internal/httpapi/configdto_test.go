@@ -40,9 +40,9 @@ func TestKioskEventPayload(t *testing.T) {
 		t.Errorf("margins: got %+v, want %+v", got, want)
 	}
 
-	cfg.Slideshow.MaxCrop = 45
-	if got := KioskEventPayload(cfg, true, "HDMI-A-1"); got.MaxCrop != 45 || got.Output != "HDMI-A-1" {
-		t.Errorf("max crop %d, output %q; want 45, HDMI-A-1", got.MaxCrop, got.Output)
+	cfg.Slideshow.MaxCrop, cfg.Display.Mode, cfg.Display.Shape = 45, "1920x1280@59", "3:2"
+	if got := KioskEventPayload(cfg, true, "HDMI-A-1"); got.MaxCrop != 45 || got.Output != "HDMI-A-1" || got.Mode != "1920x1280@59" || got.Shape != "3:2" {
+		t.Errorf("settings for plane-kiosk not passed on: %+v", got)
 	}
 	if KioskEventPayload(cfg, false, "").Weather {
 		t.Error("weather: want false when not weatherActive")

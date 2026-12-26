@@ -140,6 +140,10 @@ export type DisplayDto = {
     locale: string;
     margins: MarginsDto;
     /**
+     * Video mode to force, e.g. 1920x1280@59. Empty uses the screen's preferred one (planes only)
+     */
+    mode: string;
+    /**
      * Connector to drive, e.g. "HDMI-A-1" or "DSI-1". Empty auto-detects (not on vcgencmd)
      */
     output: string;
@@ -148,6 +152,10 @@ export type DisplayDto = {
      */
     rotation: 0 | 90 | 180 | 270;
     schedule: ScheduleDto;
+    /**
+     * Real aspect ratio of a screen that stretches the picture, e.g. 3:2. Empty if it doesn't (planes only)
+     */
+    shape: string;
     /**
      * IANA timezone for the kiosk clock/date, e.g. Europe/Budapest; empty uses the browser timezone
      */
@@ -267,8 +275,10 @@ export type KioskPayload = {
     locale: string;
     margins: KioskMargins;
     max_crop: number;
+    mode: string;
     output: string;
     sensors: Array<string> | null;
+    shape: string;
     timezone: string;
     version: string;
     weather: boolean;

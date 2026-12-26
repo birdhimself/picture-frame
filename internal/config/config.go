@@ -154,6 +154,12 @@ type DisplayConfig struct {
 	// Rotation is the counter-clockwise screen rotation in degrees
 	// (0/90/180/270, wlr-randr transform semantics); wlopm only.
 	Rotation int `toml:"rotation"`
+	// Mode is a video mode the screen may not list, e.g. "1920x1280@59". Empty
+	// uses the screen's preferred one. planes only.
+	Mode string `toml:"mode"`
+	// Shape is the screen's real aspect ratio, e.g. "3:2", if it stretches the
+	// picture to it. Empty means it doesn't. planes only.
+	Shape string `toml:"shape"`
 	// Margins keep the kiosk clear of the screen edges, e.g. behind a mat.
 	Margins MarginsConfig `toml:"margins"`
 	// Locale is the BCP-47 tag the kiosk formats the clock and date with; default "en-US".
@@ -364,6 +370,8 @@ func (c *Config) Normalize() {
 		c.AllowedHosts[i] = strings.ToLower(strings.TrimSpace(host))
 	}
 	for _, s := range []*string{
+		&c.Display.Mode,
+		&c.Display.Shape,
 		&c.Library.Immich.ShareURL,
 		&c.Library.ICloud.ShareURL,
 		&c.Mqtt.Broker,

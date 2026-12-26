@@ -70,6 +70,8 @@ type DisplayDTO struct {
 	Backend       string         `json:"backend" enum:"wlopm,vcgencmd,planes"`
 	Output        string         `json:"output" doc:"Connector to drive, e.g. \"HDMI-A-1\" or \"DSI-1\". Empty auto-detects (not on vcgencmd)"`
 	Rotation      int            `json:"rotation" enum:"0,90,180,270" doc:"Counter-clockwise screen rotation in degrees (wlopm only); applied live via wlr-randr"`
+	Mode          string         `json:"mode" doc:"Video mode to force, e.g. 1920x1280@59. Empty uses the screen's preferred one (planes only)"`
+	Shape         string         `json:"shape" doc:"Real aspect ratio of a screen that stretches the picture, e.g. 3:2. Empty if it doesn't (planes only)"`
 	Margins       MarginsDTO     `json:"margins"`
 	Locale        string         `json:"locale" doc:"BCP-47 date/time locale for the kiosk clock, e.g. en-US"`
 	HideClockDate bool           `json:"hide_clock_date" doc:"Hide the clock and date block on the kiosk overlay"`
@@ -218,6 +220,8 @@ func toDTO(cfg config.Config) ConfigDTO {
 			Backend:       cfg.Display.Backend,
 			Output:        cfg.Display.Output,
 			Rotation:      cfg.Display.Rotation,
+			Mode:          cfg.Display.Mode,
+			Shape:         cfg.Display.Shape,
 			Margins:       MarginsDTO(cfg.Display.Margins),
 			Locale:        cfg.Display.Locale,
 			HideClockDate: cfg.Display.HideClockDate,
@@ -356,6 +360,8 @@ func applyDisplayDTO(dst *config.DisplayConfig, dto DisplayDTO) error {
 	dst.Backend = dto.Backend
 	dst.Output = dto.Output
 	dst.Rotation = dto.Rotation
+	dst.Mode = dto.Mode
+	dst.Shape = dto.Shape
 	dst.Margins = config.MarginsConfig(dto.Margins)
 	dst.Locale = dto.Locale
 	dst.HideClockDate = dto.HideClockDate
@@ -539,6 +545,8 @@ func KioskEventPayload(cfg config.Config, weatherActive bool, output string) sta
 		Margins:       state.KioskMargins(cfg.Display.Margins),
 		Output:        output,
 		MaxCrop:       cfg.Slideshow.MaxCrop,
+		Mode:          cfg.Display.Mode,
+		Shape:         cfg.Display.Shape,
 	}
 }
 

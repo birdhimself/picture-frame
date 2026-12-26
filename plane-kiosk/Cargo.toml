@@ -7,6 +7,8 @@ license = "Apache-2.0"
 
 [dependencies]
 drm = "0.15"
+# The version drm uses, to describe video modes of our own.
+drm-ffi = "0.9"
 harfrust = "0.12"
 icu = { version = "2.4", default-features = false, features = ["compiled_data"] }
 image = { version = "0.25", default-features = false, features = ["png"] }

@@ -494,6 +494,25 @@ test.describe('settings', () => {
 		await expect(settings.maxCrop).toHaveValue('0');
 	});
 
+	test('video mode and screen shape are offered for the planes backend', async ({
+		page,
+		settings
+	}) => {
+		await settings.openSection('display');
+		await expect(settings.videoMode).toBeHidden();
+		await settings.backend.selectOption('planes');
+		await settings.videoMode.fill('1920x1280');
+		await expect(settings.save).toBeDisabled();
+		await settings.videoMode.fill('1920x1280@59');
+		await settings.screenShape.selectOption('3:2');
+		await settings.save.click();
+		await expect(settings.saveBar).toBeHidden();
+		await page.reload();
+		await settings.openSection('display');
+		await expect(settings.videoMode).toHaveValue('1920x1280@59');
+		await expect(settings.screenShape).toHaveValue('3:2');
+	});
+
 	test('icloud backend requires a photos.icloud.com album link', async ({ settings }) => {
 		await settings.openSection('library');
 		await settings.libraryBackend.selectOption('icloud');

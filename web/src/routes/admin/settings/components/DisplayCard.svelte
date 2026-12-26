@@ -37,6 +37,11 @@
 		{ value: 270, label: 'Portrait, rotated right (270°)' }
 	];
 
+	// A shape set in the config file may not be one of the usual ones.
+	const shapes = $derived([
+		...new Set(['', '3:2', '4:3', '5:4', '16:10', '16:9', savedDisplay.shape])
+	]);
+
 	const EDGES: { key: keyof MarginsDto; label: string }[] = [
 		{ key: 'top', label: 'Top' },
 		{ key: 'right', label: 'Right' },
@@ -99,6 +104,35 @@
 					Screen rotation requires an updated install. Rerun the install script to enable it.
 				</p>
 			{/if}
+		</Field>
+	{/if}
+	{#if display.backend === 'planes'}
+		<Field
+			label="Video mode"
+			help="Only if the picture doesn't use the screen's full resolution. A mode the Pi can't do is ignored. If the screen stays black, clear this again."
+			error={errors?.mode}
+			changed={display.mode !== savedDisplay.mode}
+			onrevert={() => (display.mode = savedDisplay.mode)}
+		>
+			<input
+				class="input"
+				type="text"
+				bind:value={display.mode}
+				placeholder="Automatic, or e.g. 1920x1280@59"
+				data-testid="setting-mode"
+			/>
+		</Field>
+		<Field
+			label="Screen shape"
+			help="Only if the screen stretches the picture: its real shape, to make up for it."
+			changed={display.shape !== savedDisplay.shape}
+			onrevert={() => (display.shape = savedDisplay.shape)}
+		>
+			<select class="select" bind:value={display.shape} data-testid="setting-shape">
+				{#each shapes as shape (shape)}
+					<option value={shape}>{shape || 'Not stretched'}</option>
+				{/each}
+			</select>
 		</Field>
 	{/if}
 	<Field

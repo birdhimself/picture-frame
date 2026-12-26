@@ -73,6 +73,9 @@ type KioskPayload struct {
 	Output string `json:"output"`
 	// MaxCrop is config.SlideshowConfig.MaxCrop, for plane-kiosk.
 	MaxCrop int `json:"max_crop"`
+	// Mode and Shape are config.DisplayConfig's, for plane-kiosk.
+	Mode  string `json:"mode"`
+	Shape string `json:"shape"`
 }
 
 // KioskLabels mirrors config.KioskLabelsConfig; empty strings hide the caption.

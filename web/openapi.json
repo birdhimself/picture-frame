@@ -407,6 +407,10 @@
           "margins": {
             "$ref": "#/components/schemas/MarginsDTO"
           },
+          "mode": {
+            "description": "Video mode to force, e.g. 1920x1280@59. Empty uses the screen's preferred one (planes only)",
+            "type": "string"
+          },
           "output": {
             "description": "Connector to drive, e.g. \"HDMI-A-1\" or \"DSI-1\". Empty auto-detects (not on vcgencmd)",
             "type": "string"
@@ -425,6 +429,10 @@
           "schedule": {
             "$ref": "#/components/schemas/ScheduleDTO"
           },
+          "shape": {
+            "description": "Real aspect ratio of a screen that stretches the picture, e.g. 3:2. Empty if it doesn't (planes only)",
+            "type": "string"
+          },
           "timezone": {
             "description": "IANA timezone for the kiosk clock/date, e.g. Europe/Budapest; empty uses the browser timezone",
             "type": "string"
@@ -435,6 +443,8 @@
           "backend",
           "output",
           "rotation",
+          "mode",
+          "shape",
           "margins",
           "locale",
           "hide_clock_date",
@@ -696,6 +706,9 @@
             "format": "int64",
             "type": "integer"
           },
+          "mode": {
+            "type": "string"
+          },
           "output": {
             "type": "string"
           },
@@ -707,6 +720,9 @@
               "array",
               "null"
             ]
+          },
+          "shape": {
+            "type": "string"
           },
           "timezone": {
             "type": "string"
@@ -728,7 +744,9 @@
           "labels",
           "margins",
           "output",
-          "max_crop"
+          "max_crop",
+          "mode",
+          "shape"
         ],
         "type": "object"
       },

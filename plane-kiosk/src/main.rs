@@ -1,11 +1,13 @@
 //! Prototype of a kiosk display without browser, compositor or GPU. It shows
 //! what the backend's event stream says, just like the web kiosk at /kiosk.
 
+mod canvas;
 mod clock;
 mod display;
 mod events;
 mod http;
 mod layer;
+mod mode;
 mod overlay;
 mod photo;
 mod systemd;
@@ -20,8 +22,9 @@ use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use canvas::Canvas;
 use display::{Display, Picture, Scene, Screen};
-use events::{Event, Margins};
+use events::Event;
 use http::Server;
 use overlay::{Overlay, Reading};
 use photo::{Size, Target};
@@ -74,11 +77,11 @@ fn main() -> Result<(), Box<dyn Error>> {
     // The backend knows which screen to use, and whether it should be on: a
     // frame that restarts at night must stay dark.
     let snapshot = first_snapshot(&inbox);
-    let mut output = "";
+    let mut settings = &events::Kiosk::default();
     let mut on = true;
     for event in &snapshot {
         match event {
-            Event::Kiosk(kiosk) => output = &kiosk.output,
+            Event::Kiosk(kiosk) => settings = kiosk,
             Event::Screen(screen) => on = screen.on,
             _ => {}
         }
@@ -86,7 +89,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     println!("backend: connected after {:.1?}, screen on: {on}", started.elapsed());
     let display = match preview {
         Some(preview) => preview,
-        None => Display::Screen(Screen::open(output, on)?),
+        None => Display::Screen(Screen::open(&settings.output, &settings.mode, on)?),
     };
     let Size { width, height } = display.size();
     println!("display: {width}x{height} after {:.1?}", started.elapsed());
@@ -126,12 +129,19 @@ enum Message {
     Loaded { request: Request, result: io::Result<()> },
 }
 
+/// The part of a picture a photo goes to, and what it looks like there.
+struct Pane {
+    left: u32,
+    top: u32,
+    size: Size,
+    looks: Size,
+}
+
 /// Asks for a slide to be drawn on `picture`.
 struct Request {
     id: u64,
     names: Vec<String>,
-    /// The parts of the picture the photos go to: left, top and size.
-    panes: Vec<(u32, u32, Size)>,
+    panes: Vec<Pane>,
     max_crop: u32,
     picture: Picture,
 }
@@ -159,8 +169,8 @@ fn load(server: &Server, request: &mut Request, latest: &AtomicU64) -> io::Resul
         if photos.len() > 1 {
             bytes.fill(0);
         }
-        for (photo, &(left, top, size)) in photos.iter().zip(&request.panes) {
-            let target = Target { bytes, pitch, left, top, size };
+        for (photo, &Pane { left, top, size, looks }) in photos.iter().zip(&request.panes) {
+            let target = Target { bytes, pitch, left, top, size, looks };
             photo::decode(photo, target, request.max_crop, || latest.load(Ordering::Relaxed) != request.id)?;
         }
         Ok::<_, io::Error>(())
@@ -205,7 +215,7 @@ struct Kiosk {
     /// The overlay on screen, a spare one to draw the next on, and its content.
     overlay: Option<Picture>,
     spare_overlay: Option<Picture>,
-    drawn: Option<(Overlay, Size)>,
+    drawn: Option<(Overlay, Canvas)>,
 }
 
 impl Kiosk {
@@ -284,8 +294,14 @@ impl Kiosk {
                     std::process::exit(0);
                 }
                 let previous = mem::replace(&mut self.settings, settings);
-                if self.settings.margins != previous.margins {
+                let screen = |settings: &events::Kiosk| (settings.mode.clone(), settings.output.clone());
+                if self.connected && screen(&self.settings) != screen(&previous) {
+                    println!("display: new screen settings, restarting");
+                    std::process::exit(0);
+                }
+                if (self.settings.margins, &self.settings.shape) != (previous.margins, &previous.shape) {
                     self.reset_stage()?;
+                    self.beat(); // pairs depend on the shape
                 } else if self.settings.max_crop != previous.max_crop && !self.shown.is_empty() {
                     // Draw the current slide again, and fade over to that.
                     let shown = mem::take(&mut self.shown);
@@ -325,7 +341,7 @@ impl Kiosk {
         if self.settings.version.is_empty() {
             return;
         }
-        let Size { width, height } = self.display.size();
+        let Size { width, height } = self.canvas().size;
         let version = VERSION.unwrap_or(&self.settings.version);
         let path = format!("/api/heartbeat?version={version}&width={width}&height={height}");
         let server = self.server.clone();
@@ -338,33 +354,44 @@ impl Kiosk {
 
     // --- Layout ---
 
-    /// The part of the screen the margins leave over: left, top and size.
-    fn stage(&self) -> (u32, u32, Size) {
-        let size = self.display.size();
+    fn canvas(&self) -> Canvas {
+        Canvas::new(self.display.size(), &self.settings.shape)
+    }
+
+    /// The part of the screen the margins leave over: left and top in the real
+    /// picture, and its size.
+    fn stage(&self) -> (u32, u32, Canvas) {
+        let canvas = self.canvas();
         let opening = |size: u32, before: u32, after: u32| size.saturating_sub(before).saturating_sub(after);
         let margins = self.settings.margins;
-        let width = opening(size.width, margins.left, margins.right);
-        let height = opening(size.height, margins.top, margins.bottom);
+        let width = opening(canvas.size.width, margins.left, margins.right);
+        let height = opening(canvas.size.height, margins.top, margins.bottom);
         if width.min(height) < MIN_OPENING {
-            return (0, 0, size);
+            return (0, 0, canvas);
         }
-        let Margins { left, top, .. } = margins;
-        (left, top, Size { width, height })
+        let size = Size { width, height };
+        let (left, top, real) = canvas.place(margins.left, margins.top, size);
+        (left, top, Canvas { size, real })
     }
 
     /// Where the photos of a slide go within the stage.
-    fn panes(&self, count: usize) -> Vec<(u32, u32, Size)> {
+    fn panes(&self, count: usize) -> Vec<Pane> {
         let (.., stage) = self.stage();
+        let pane = |left: u32, top: u32, looks: Size| {
+            let (left, top, size) = stage.place(left, top, looks);
+            Pane { left, top, size, looks }
+        };
+        let whole = stage.size;
         if count < 2 {
-            return vec![(0, 0, stage)];
+            return vec![pane(0, 0, whole)];
         }
-        let gap = (overlay::rem(stage) / 2.0).round() as u32;
-        if overlay::portrait(stage) {
-            let half = Size { height: (stage.height - gap) / 2, ..stage };
-            vec![(0, 0, half), (0, stage.height - half.height, half)]
+        let gap = (overlay::rem(whole) / 2.0).round() as u32;
+        if overlay::portrait(whole) {
+            let half = Size { height: (whole.height - gap) / 2, ..whole };
+            vec![pane(0, 0, half), pane(0, whole.height - half.height, half)]
         } else {
-            let half = Size { width: (stage.width - gap) / 2, ..stage };
-            vec![(0, 0, half), (stage.width - half.width, 0, half)]
+            let half = Size { width: (whole.width - gap) / 2, ..whole };
+            vec![pane(0, 0, half), pane(whole.width - half.width, 0, half)]
         }
     }
 
@@ -398,7 +425,7 @@ impl Kiosk {
         let hidden = if self.front == Front::Lower { &mut self.upper } else { &mut self.lower };
         let picture = match hidden.take() {
             Some(picture) => picture,
-            None => self.display.picture(stage, left, top, false)?,
+            None => self.display.picture(stage.real, left, top, false)?,
         };
         self.loading = true;
         let panes = self.panes(names.len());
@@ -410,7 +437,7 @@ impl Kiosk {
         self.loading = false;
         let Request { id, names, picture, .. } = request;
         let (left, top, stage) = self.stage();
-        let fits = (picture.left, picture.top, picture.size) == (left, top, stage);
+        let fits = (picture.left, picture.top, picture.size) == (left, top, stage.real);
         if fits {
             let hidden = if self.front == Front::Lower { &mut self.upper } else { &mut self.lower };
             *hidden = Some(picture);
@@ -512,7 +539,7 @@ impl Kiosk {
         let next = match layer {
             Some(layer) => {
                 let size = Size { width: layer.width, height: layer.height };
-                let top = top + stage.height - size.height;
+                let top = top + stage.real.height - size.height;
                 let fits = |spare: &Picture| (spare.left, spare.top, spare.size) == (left, top, size);
                 let mut picture = match self.spare_overlay.take().filter(fits) {
                     Some(spare) => spare,

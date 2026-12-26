@@ -8,6 +8,8 @@ export class SettingsPage {
 	readonly labelOutside: Locator;
 	readonly splitScreenSwitch: Locator;
 	readonly maxCrop: Locator;
+	readonly videoMode: Locator;
+	readonly screenShape: Locator;
 	readonly hideClockDateSwitch: Locator;
 	readonly timezone: Locator;
 	readonly scheduleOff: Locator;
@@ -69,6 +71,8 @@ export class SettingsPage {
 		this.labelOutside = page.getByTestId('setting-label-outside');
 		this.splitScreenSwitch = page.getByTestId('split-screen-switch');
 		this.maxCrop = page.getByTestId('max-crop');
+		this.videoMode = page.getByTestId('setting-mode');
+		this.screenShape = page.getByTestId('setting-shape');
 		this.hideClockDateSwitch = page.getByTestId('hide-clock-date-switch');
 		this.timezone = page.getByTestId('setting-timezone');
 		this.scheduleOff = page.getByTestId('schedule-off');

@@ -27,15 +27,17 @@ duration strings, such as `500ms`, `120s`, `10m`, or `2h`.
 
 See [Slideshow & display](/manual/slideshow-display/).
 
-| Key               | Type     | Default  | Description                                                                                            |
-| ----------------- | -------- | -------- | ------------------------------------------------------------------------------------------------------ |
-| `blank_after`     | duration | `20m`    | Idle time with no motion before the screen blanks. `0s` disables it. Needs a motion sensor. **(live)** |
-| `backend`         | string   | `wlopm`  | Screen-power backend, `wlopm`, `vcgencmd` or `planes`. Switching it means re-running the installer.    |
-| `output`          | string   | (auto)   | Connector, such as `HDMI-A-1` or `DSI-1`. Unset auto-detects. Others are switched off.                 |
-| `rotation`        | integer  | `0`      | Counter-clockwise screen rotation: `0`, `90`, `180` or `270`. wlopm backend only. **(live)**           |
-| `locale`          | string   | `en-US`  | BCP-47 locale for the clock and date on the frame. **(live)**                                          |
-| `hide_clock_date` | boolean  | `false`  | Hide the clock and date on the frame. With no readings configured, the whole overlay hides. **(live)** |
-| `timezone`        | string   | (device) | IANA time zone for the clock and date, such as `Europe/Budapest`. Empty follows the device. **(live)** |
+| Key               | Type     | Default  | Description                                                                                              |
+| ----------------- | -------- | -------- | -------------------------------------------------------------------------------------------------------- |
+| `blank_after`     | duration | `20m`    | Idle time with no motion before the screen blanks. `0s` disables it. Needs a motion sensor. **(live)**   |
+| `backend`         | string   | `wlopm`  | Screen-power backend, `wlopm`, `vcgencmd` or `planes`. Switching it means re-running the installer.      |
+| `output`          | string   | (auto)   | Connector, such as `HDMI-A-1` or `DSI-1`. Unset auto-detects. Others are switched off.                   |
+| `rotation`        | integer  | `0`      | Counter-clockwise screen rotation: `0`, `90`, `180` or `270`. wlopm backend only. **(live)**             |
+| `mode`            | string   | (auto)   | Video mode to force, such as `1920x1280@59`. planes backend only. **(live)**                             |
+| `shape`           | string   | (empty)  | Real aspect ratio of a screen that stretches the picture, such as `3:2`. planes backend only. **(live)** |
+| `locale`          | string   | `en-US`  | BCP-47 locale for the clock and date on the frame. **(live)**                                            |
+| `hide_clock_date` | boolean  | `false`  | Hide the clock and date on the frame. With no readings configured, the whole overlay hides. **(live)**   |
+| `timezone`        | string   | (device) | IANA time zone for the clock and date, such as `Europe/Budapest`. Empty follows the device. **(live)**   |
 
 ### `[display.margins]`
 

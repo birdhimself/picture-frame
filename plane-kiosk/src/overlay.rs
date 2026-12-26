@@ -1,6 +1,7 @@
 //! The clock, date and readings. Sizes and positions follow the web kiosk's
 //! Overlay.svelte; all of them are in rem.
 
+use crate::canvas::Canvas;
 use crate::clock::Clock;
 use crate::layer::{Layer, Style, text_width};
 use crate::photo::Size;
@@ -47,7 +48,9 @@ pub fn rem(stage: Size) -> f32 {
 
 impl Overlay {
     /// Draws the overlay, which belongs at the bottom of the stage.
-    pub fn draw(&self, stage: Size) -> Option<Layer> {
+    pub fn draw(&self, stage: Canvas) -> Option<Layer> {
+        let (scale, real) = (stage.scale(), stage.real);
+        let stage = stage.size;
         let portrait = portrait(stage);
         let clock_height = if self.clock.is_some() { CLOCK_HEIGHT } else { 0.0 };
         let readings_height = if self.readings.is_empty() { 0.0 } else { READINGS_HEIGHT };
@@ -62,8 +65,10 @@ impl Overlay {
         }
 
         let rem = rem(stage);
-        let height = ((SHADE + content + BOTTOM) * rem).round().min(stage.height as f32);
-        let layer = Layer::shaded(stage.width, height as u32, rem);
+        // Whole real pixels, so that the bottom is exactly where the stage ends.
+        let real_height = ((SHADE + content + BOTTOM) * rem * scale.1).round().min(real.height as f32);
+        let height = real_height / scale.1;
+        let layer = Layer::shaded(real.width, real_height as u32, rem, scale);
         let angle = f32::from(self.minute) / 60.0 * std::f32::consts::TAU;
         // Whole pixels, like in the browser.
         let shift = |rems: f32| (rems * rem).round() / rem;

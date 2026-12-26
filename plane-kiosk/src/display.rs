@@ -19,6 +19,7 @@ use drm::control::{
 };
 
 use crate::layer::Layer;
+use crate::mode::{self, Wanted};
 use crate::photo::Size;
 
 /// What's on screen, from back to front. Photos cover the stage.
@@ -201,8 +202,9 @@ impl Properties {
 
 impl Screen {
     /// Takes over the screen on the connector named `output`, or the first one
-    /// connected if that has none. Lights it up only if `on`.
-    pub fn open(output: &str, on: bool) -> io::Result<Self> {
+    /// connected if that has none. Lights it up only if `on`. `wanted` is a video
+    /// mode to use instead of the preferred one, if the hardware can do it.
+    pub fn open(output: &str, wanted: &str, on: bool) -> io::Result<Self> {
         let mut last = io::Error::other("found no display hardware");
         for index in 0..8 {
             let path = format!("/dev/dri/card{index}");
@@ -214,7 +216,7 @@ impl Screen {
                     continue;
                 }
             };
-            match Self::start(Card(Arc::new(file)), output, on) {
+            match Self::start(Card(Arc::new(file)), output, wanted, on) {
                 Ok(screen) => return Ok(screen),
                 Err(err) => last = io::Error::other(format!("{path}: {err}")),
             }
@@ -222,7 +224,7 @@ impl Screen {
         Err(last)
     }
 
-    fn start(card: Card, output: &str, on: bool) -> io::Result<Self> {
+    fn start(card: Card, output: &str, wanted: &str, on: bool) -> io::Result<Self> {
         card.set_client_capability(ClientCapability::UniversalPlanes, true)?;
         card.set_client_capability(ClientCapability::Atomic, true)?;
 
@@ -238,7 +240,11 @@ impl Screen {
             .find(|info| name(info) == output)
             .or(connected.first())
             .ok_or_else(|| io::Error::other("no screen is connected"))?;
-        println!("display: using {} (configured: {output:?})", name(connector));
+        let name = name(connector);
+        println!("display: using {name} (configured: {output:?})");
+        let modes: Vec<_> = connector.modes().iter().map(mode::describe).take(8).collect();
+        let asked = edid(&name).and_then(|edid| mode::preferred(&edid)).unwrap_or("nothing in particular".into());
+        println!("display: the screen asks for {asked}; usable: {}", modes.join(", "));
         let preferred = |mode: &&Mode| mode.mode_type().contains(ModeTypeFlags::PREFERRED);
         let mode = *connector.modes().iter().find(preferred).unwrap_or(&connector.modes()[0]);
         let crtc = connector
@@ -281,32 +287,72 @@ impl Screen {
             others: planes,
             backdrop: None,
         };
+        screen.choose_mode(wanted, connector.modes());
         screen.set_mode(on)?;
+        println!("display: showing {}", mode::describe(&screen.mode));
         Ok(screen)
     }
 
-    fn set_mode(&mut self, on: bool) -> io::Result<()> {
-        let request = |screen: &Self| -> io::Result<AtomicModeReq> {
-            let connector = Properties::of(&screen.card, screen.connector)?;
-            let crtc = Properties::of(&screen.card, screen.crtc)?;
-            let mut request = AtomicModeReq::new();
-            request.add_property(screen.connector, connector.id("CRTC_ID")?, Value::CRTC(Some(screen.crtc)));
-            request.add_property(screen.crtc, crtc.id("MODE_ID")?, screen.card.create_property_blob(&screen.mode)?);
-            request.add_property(screen.crtc, crtc.id("ACTIVE")?, Value::Boolean(on));
-            for plane in &screen.others {
-                plane.hide(&mut request)?;
-            }
-            screen.arrange(&mut request, &Scene::default())?;
-            Ok(request)
-        };
-        if self.card.atomic_commit(AtomicCommitFlags::ALLOW_MODESET, request(self)?).is_ok() {
-            return Ok(());
+    /// Switches to the wanted mode if there's a way to get it that the hardware
+    /// accepts. Whether the screen does as well can't be found out.
+    fn choose_mode(&mut self, wanted: &str, listed: &[Mode]) {
+        if wanted.is_empty() {
+            return;
         }
+        let Some(mode) = Wanted::parse(wanted) else {
+            eprintln!("display: {wanted:?} is not a video mode, using the preferred one");
+            return;
+        };
+        let preferred = self.mode;
+        let listed = listed.iter().copied().filter(|listed| mode.matches(listed));
+        for candidate in listed.chain(mode.timings()) {
+            self.mode = candidate;
+            match self.try_mode() {
+                Ok(()) => return,
+                Err(err) => eprintln!("display: {} is not possible: {err}", mode::describe(&candidate)),
+            }
+        }
+        eprintln!("display: no way to get {wanted}, using the preferred mode");
+        self.mode = preferred;
+    }
+
+    /// Has the hardware check the mode as it's needed during a fade, with two
+    /// full pictures, but doesn't show anything.
+    fn try_mode(&self) -> io::Result<()> {
+        let picture = self.full_picture()?;
+        let scene = Scene { lower: Some(&picture), upper: Some((&picture, 0.5)), overlay: None };
+        let flags = AtomicCommitFlags::ALLOW_MODESET | AtomicCommitFlags::TEST_ONLY;
+        self.card.atomic_commit(flags, self.mode_request(&scene, true)?)
+    }
+
+    fn full_picture(&self) -> io::Result<Picture> {
         let (width, height) = self.mode.size();
         let size = Size { width: width.into(), height: height.into() };
         let (memory, pitch) = self.allocate(size, false)?;
-        self.backdrop = Some(Picture { memory, size, pitch, left: 0, top: 0 });
-        self.card.atomic_commit(AtomicCommitFlags::ALLOW_MODESET, request(self)?)
+        Ok(Picture { memory, size, pitch, left: 0, top: 0 })
+    }
+
+    fn set_mode(&mut self, on: bool) -> io::Result<()> {
+        let flags = AtomicCommitFlags::ALLOW_MODESET;
+        if self.card.atomic_commit(flags, self.mode_request(&Scene::default(), on)?).is_ok() {
+            return Ok(());
+        }
+        self.backdrop = Some(self.full_picture()?);
+        self.card.atomic_commit(flags, self.mode_request(&Scene::default(), on)?)
+    }
+
+    fn mode_request(&self, scene: &Scene, on: bool) -> io::Result<AtomicModeReq> {
+        let connector = Properties::of(&self.card, self.connector)?;
+        let crtc = Properties::of(&self.card, self.crtc)?;
+        let mut request = AtomicModeReq::new();
+        request.add_property(self.connector, connector.id("CRTC_ID")?, Value::CRTC(Some(self.crtc)));
+        request.add_property(self.crtc, crtc.id("MODE_ID")?, self.card.create_property_blob(&self.mode)?);
+        request.add_property(self.crtc, crtc.id("ACTIVE")?, Value::Boolean(on));
+        for plane in &self.others {
+            plane.hide(&mut request)?;
+        }
+        self.arrange(&mut request, scene)?;
+        Ok(request)
     }
 
     fn allocate(&self, size: Size, transparent: bool) -> io::Result<(Memory, usize)> {
@@ -343,6 +389,15 @@ impl Screen {
 /// A connector's name as the kernel and the backend have it.
 fn name(info: &connector::Info) -> String {
     format!("{}-{}", info.interface().as_str(), info.interface_id())
+}
+
+/// What the screen says about itself.
+fn edid(name: &str) -> Option<Vec<u8>> {
+    let entries = std::fs::read_dir("/sys/class/drm").ok()?;
+    let entry = entries.flatten().find(|entry| {
+        entry.file_name().to_string_lossy().split_once('-').is_some_and(|(_, connector)| connector == name)
+    })?;
+    std::fs::read(entry.path().join("edid")).ok()
 }
 
 impl Plane {

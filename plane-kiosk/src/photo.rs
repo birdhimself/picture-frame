@@ -6,6 +6,8 @@ use std::io;
 use std::ops::Range;
 use std::panic::AssertUnwindSafe;
 
+use crate::canvas::Canvas;
+
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct Size {
     pub width: u32,
@@ -20,6 +22,9 @@ pub struct Target<'a> {
     pub left: u32,
     pub top: u32,
     pub size: Size,
+    /// What it looks like on the screen: the same as `size`, unless the screen
+    /// stretches the picture.
+    pub looks: Size,
 }
 
 /// Draws the photo on `target`. It fills the space, cropped like CSS
@@ -39,7 +44,7 @@ pub fn decode(data: &[u8], target: Target, max_crop: u32, obsolete: impl Fn() ->
 fn decode_jpeg(data: &[u8], mut target: Target, max_crop: u32, obsolete: impl Fn() -> bool) -> io::Result<()> {
     let mut jpeg = mozjpeg::Decompress::new_mem(data)?;
     let full = Size { width: jpeg.width() as u32, height: jpeg.height() as u32 };
-    let place = Placement::new(full, target.size, max_crop);
+    let place = Placement::new(full, &target, max_crop);
     jpeg.scale(scale_eighths(full, place.size));
     jpeg.dct_method(mozjpeg::DctMethod::IntegerFast);
     jpeg.do_fancy_upsampling(false);
@@ -70,7 +75,7 @@ fn decode_jpeg(data: &[u8], mut target: Target, max_crop: u32, obsolete: impl Fn
 fn decode_other(data: &[u8], mut target: Target, max_crop: u32) -> io::Result<()> {
     let image = image::load_from_memory(data).map_err(io::Error::other)?.to_rgb8();
     let size = Size { width: image.width(), height: image.height() };
-    let place = Placement::new(size, target.size, max_crop);
+    let place = Placement::new(size, &target, max_crop);
     let mut backdrop = place.whole.then(|| Backdrop::new(size));
     let mut scaler = Scaler::new(size, target.part(place));
     for row in image.rows() {
@@ -94,6 +99,7 @@ impl Target<'_> {
             left: self.left + place.left,
             top: self.top + place.top,
             size: place.size,
+            looks: place.looks,
         }
     }
 }
@@ -104,23 +110,27 @@ struct Placement {
     left: u32,
     top: u32,
     size: Size,
+    looks: Size,
     /// Shown whole, which leaves room around it.
     whole: bool,
 }
 
 impl Placement {
-    fn new(image: Size, pane: Size, max_crop: u32) -> Self {
+    fn new(image: Size, target: &Target, max_crop: u32) -> Self {
+        let pane = target.looks;
         let area = |size: Size| u64::from(size.width) * u64::from(size.height);
         let kept = area(Crop::covering(image, pane).size);
         // Rounded down, so that a limit of 0 forgives less than a pixel's worth.
         let lost = 100 * area(image).saturating_sub(kept) / area(image).max(1);
         if lost <= u64::from(max_crop) {
-            return Placement { left: 0, top: 0, size: pane, whole: false };
+            return Placement { left: 0, top: 0, size: target.size, looks: pane, whole: false };
         }
         // The largest part of the space with the photo's shape: the same sum as
         // for cropping, the other way around.
         let fit = Crop::covering(pane, image);
-        Placement { left: fit.left, top: fit.top, size: fit.size, whole: true }
+        let canvas = Canvas { size: pane, real: target.size };
+        let (left, top, size) = canvas.place(fit.left, fit.top, fit.size);
+        Placement { left, top, size, looks: fit.size, whole: true }
     }
 }
 
@@ -174,7 +184,7 @@ impl Backdrop {
         for _ in 0..3 {
             cells = blur(&cells, width);
         }
-        let crop = Crop::covering(self.size, target.size);
+        let crop = Crop::covering(self.size, target.looks);
         let Size { width: out_width, height: out_height } = target.size;
         let columns: Vec<Between> = (0..out_width).map(|x| between(x, out_width, crop.size.width)).collect();
         // Each row of output: a mix of two rows of cells, one cell more than
@@ -307,7 +317,7 @@ struct Scaler<'a> {
 
 impl<'a> Scaler<'a> {
     fn new(image: Size, target: Target<'a>) -> Self {
-        let crop = Crop::covering(image, target.size);
+        let crop = Crop::covering(image, target.looks);
         let width = target.size.width;
         Scaler {
             columns: (0..width).map(|x| between(x, width, crop.size.width)).collect(),
@@ -383,14 +393,14 @@ mod tests {
 
     /// Decodes into the middle of a larger buffer, and returns its pixels.
     fn decode_into(data: &[u8], pane: Size) -> Vec<[u8; 4]> {
-        decode_within(data, pane, 100)
+        decode_within(data, pane, pane, 100)
     }
 
-    fn decode_within(data: &[u8], pane: Size, max_crop: u32) -> Vec<[u8; 4]> {
+    fn decode_within(data: &[u8], pane: Size, looks: Size, max_crop: u32) -> Vec<[u8; 4]> {
         let (left, top) = (3, 2);
         let pitch = (pane.width + 8) as usize * 4;
         let mut bytes = vec![7; pitch * (pane.height + 4) as usize];
-        decode(data, Target { bytes: &mut bytes, pitch, left, top, size: pane }, max_crop, || false).unwrap();
+        decode(data, Target { bytes: &mut bytes, pitch, left, top, size: pane, looks }, max_crop, || false).unwrap();
         assert!(bytes[..pitch * 2].iter().all(|b| *b == 7), "stays inside its part");
         assert!(bytes[pitch * (pane.height + 2) as usize..].iter().all(|b| *b == 7), "stays inside its part");
         let rows = bytes.chunks_exact(pitch).skip(2).take(pane.height as usize);
@@ -480,7 +490,7 @@ mod tests {
     fn reports_broken_files_and_stops_when_obsolete() {
         let mut bytes = vec![0; 64 * 64 * 4];
         let mut run = |data: &[u8], obsolete: bool| {
-            let target = Target { bytes: &mut bytes, pitch: 256, left: 0, top: 0, size: size(64, 64) };
+            let target = Target { bytes: &mut bytes, pitch: 256, left: 0, top: 0, size: size(64, 64), looks: size(64, 64) };
             decode(data, target, 100, || obsolete)
         };
         assert!(run(&jpeg(64, 64)[..30], false).is_err());
@@ -491,7 +501,10 @@ mod tests {
 
     #[test]
     fn shows_a_photo_whole_beyond_the_crop_limit() {
-        let whole = |image, pane, max_crop| Placement::new(image, pane, max_crop).whole;
+        let place = |image, pane, max_crop| {
+            Placement::new(image, &Target { bytes: &mut [], pitch: 0, left: 0, top: 0, size: pane, looks: pane }, max_crop)
+        };
+        let whole = |image, pane, max_crop| place(image, pane, max_crop).whole;
         // A 4:3 photo loses 25% on a 16:9 screen, a lone portrait one 57%.
         assert!(!whole(size(2048, 1536), HD, 30));
         assert!(whole(size(2048, 1536), HD, 20));
@@ -503,10 +516,9 @@ mod tests {
         // Never cropping still allows for rounding.
         assert!(!whole(size(1920, 1080), size(1366, 768), 0));
 
-        let place = Placement::new(size(1536, 2048), HD, 30);
-        assert_eq!(place, Placement { left: 555, top: 0, size: size(810, 1080), whole: true });
-        let place = Placement::new(size(4000, 1000), HD, 30);
-        assert_eq!(place, Placement { left: 0, top: 300, size: size(1920, 480), whole: true });
+        let fit = |left, top, size| Placement { left, top, size, looks: size, whole: true };
+        assert_eq!(place(size(1536, 2048), HD, 30), fit(555, 0, size(810, 1080)));
+        assert_eq!(place(size(4000, 1000), HD, 30), fit(0, 300, size(1920, 480)));
     }
 
     #[test]
@@ -514,7 +526,7 @@ mod tests {
         // White on top, black below; twice as high as it's wide.
         let photo = png(100, 200, |_, y| if y < 100 { [240; 3] } else { [0; 3] });
         let pane = size(300, 200);
-        let pixels = decode_within(&photo, pane, 30);
+        let pixels = decode_within(&photo, pane, pane, 30);
         let at = |x: u32, y: u32| pixels[(y * pane.width + x) as usize][0];
         // The photo itself is untouched, up to its sharp edge.
         assert_eq!((at(100, 0), at(199, 99), at(150, 100), at(199, 199)), (240, 240, 0, 0));
@@ -528,6 +540,24 @@ mod tests {
     }
 
     #[test]
+    fn squeezes_photos_for_a_screen_that_stretches() {
+        // A square photo on a 3:2 screen that gets 16:9. It's shown whole: 200
+        // by 200 of the 300x200 the viewer sees, which is 200 by 170 real pixels.
+        let photo = png(200, 200, |_, y| if y < 100 { [250, 0, 0] } else { [0, 0, 250] });
+        let (pane, looks) = (size(300, 170), size(300, 200));
+        let pixels = decode_within(&photo, pane, looks, 0);
+        let at = |x: u32, y: u32| pixels[(y * pane.width + x) as usize];
+        for x in [50, 249] {
+            assert_eq!((at(x, 0)[2], at(x, 80)[2], at(x, 90)[0], at(x, 169)[0]), (250, 250, 250, 250));
+        }
+        assert!(at(49, 0)[2] < 200 && at(250, 169)[0] < 200, "the blur starts right beside it");
+        // Filling the screen crops a third of the height, as the viewer sees it.
+        // The colours still meet in the middle.
+        let pixels = decode_within(&photo, pane, looks, 100);
+        assert_eq!((pixels[82 * 300][2], pixels[88 * 300][0]), (250, 250));
+    }
+
+    #[test]
     fn dither_covers_every_step_once() {
         let mut steps: Vec<i32> = DITHER.as_flattened().to_vec();
         steps.sort_unstable();
@@ -537,7 +567,7 @@ mod tests {
     #[test]
     fn a_plain_photo_gets_a_plain_background() {
         for (width, height) in [(40, 200), (200, 40), (1, 90)] {
-            let pixels = decode_within(&png(width, height, |_, _| [200, 100, 50]), size(120, 100), 0);
+            let pixels = decode_within(&png(width, height, |_, _| [200, 100, 50]), size(120, 100), size(120, 100), 0);
             let expected = |channel: u8| (u32::from(channel) * Backdrop::BRIGHTNESS / 256) as u8;
             let background = [expected(50), expected(100), expected(200)];
             for pixel in &pixels {
