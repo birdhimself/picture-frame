@@ -965,6 +965,7 @@ name = "plane-kiosk"
 version = "0.1.0"
 dependencies = [
  "drm",
+ "drm-ffi",
  "harfrust",
  "icu",
  "image",

@@ -31,6 +31,11 @@ blank_after = "20m"
 # vcgencmd). Unset auto-detects it. Other outputs are switched off.
 # output = "HDMI-A-1"
 #
+# For the "planes" backend: a video mode the screen may not list, and the real
+# shape of a screen that stretches the picture. Both are usually best left out.
+# mode = "1920x1280@59"
+# shape = "3:2"
+#
 # BCP-47 locale the kiosk uses to format the clock and date (e.g. "en-US",
 # "en-GB", "hu-HU"). Drives both the date wording and 12h/24h time. Default "en-US".
 # locale = "en-US"

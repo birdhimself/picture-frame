@@ -110,6 +110,8 @@
 		draft.display.backend !== savedConfig.display.backend ||
 			draft.display.output !== savedConfig.display.output ||
 			draft.display.rotation !== savedConfig.display.rotation ||
+			draft.display.mode !== savedConfig.display.mode ||
+			draft.display.shape !== savedConfig.display.shape ||
 			!eq(draft.display.margins, savedConfig.display.margins)
 	);
 	const libraryDirty = $derived(
@@ -137,6 +139,8 @@
 		draft.display.backend = savedConfig.display.backend;
 		draft.display.output = savedConfig.display.output;
 		draft.display.rotation = savedConfig.display.rotation;
+		draft.display.mode = savedConfig.display.mode;
+		draft.display.shape = savedConfig.display.shape;
 		draft.display.margins = $state.snapshot(savedConfig.display.margins);
 	}
 	function revertLibrary() {

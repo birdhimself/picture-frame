@@ -3,6 +3,7 @@ package config
 import (
 	"fmt"
 	"net/url"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -137,7 +138,18 @@ func (w WiFiConfig) validate() error {
 	return nil
 }
 
+var (
+	videoModeRe   = regexp.MustCompile(`^[1-9][0-9]{2,3}x[1-9][0-9]{2,3}@[1-9][0-9]{1,2}$`)
+	screenShapeRe = regexp.MustCompile(`^[1-9][0-9]?:[1-9][0-9]?$`)
+)
+
 func (d DisplayConfig) validate() error {
+	if d.Mode != "" && !videoModeRe.MatchString(d.Mode) {
+		return fmt.Errorf("mode must look like 1920x1080@60, got %q", d.Mode)
+	}
+	if d.Shape != "" && !screenShapeRe.MatchString(d.Shape) {
+		return fmt.Errorf("shape must look like 16:9, got %q", d.Shape)
+	}
 	switch d.Backend {
 	case "", DisplayBackendWlopm, DisplayBackendVcgencmd, DisplayBackendPlanes:
 	default:

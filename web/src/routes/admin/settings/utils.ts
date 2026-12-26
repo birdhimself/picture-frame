@@ -23,6 +23,8 @@ export function createEmptyConfig(): ConfigResponseBody {
 			backend: 'wlopm',
 			output: '',
 			rotation: 0,
+			mode: '',
+			shape: '',
 			margins: { top: 0, right: 0, bottom: 0, left: 0 },
 			locale: 'en-US',
 			hide_clock_date: false,

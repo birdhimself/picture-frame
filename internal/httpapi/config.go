@@ -31,6 +31,8 @@ func copyTier1(dst *config.Config, src config.Config) {
 	dst.Display.Timezone = src.Display.Timezone
 	dst.Display.Rotation = src.Display.Rotation // applied live via Rotator.Set
 	dst.Display.Margins = src.Display.Margins
+	dst.Display.Mode = src.Display.Mode // plane-kiosk restarts itself
+	dst.Display.Shape = src.Display.Shape
 	dst.Display.Labels = src.Display.Labels
 	dst.Display.Schedule = src.Display.Schedule
 	dst.Slideshow.Interval = src.Slideshow.Interval

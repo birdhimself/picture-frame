@@ -149,6 +149,22 @@ slideshow can't end up on a screen you aren't looking at.
 A change to the screen output takes effect after the frame restarts.
 :::
 
+## Unusual screens
+
+With the **planes** backend, two settings help with screens that don't work at their full resolution
+on a slow board. Leave both alone if the picture looks right.
+
+**Video mode** asks for a resolution and refresh rate the screen may not even list
+(`display.mode`). A Pi 1, 2, 3 or Zero can't output more than about 162 million pixels a second,
+pauses between lines included. 1920x1280 at the usual 60 Hz is just above that, but `1920x1280@59`
+and `1920x1280@50` are below. The frame tries the standard timing, then a tighter one, and falls back
+to the screen's preferred mode if the Pi can do neither. It can't tell whether the _screen_ accepts a
+mode, though. If it stays black, clear the setting; the admin interface keeps working.
+
+**Screen shape** is for a screen that stretches what it gets, such as a 3:2 panel showing 1920x1080
+(`display.shape`). Set the panel's real shape, and the frame squeezes the picture beforehand, so that
+it looks right once stretched.
+
 ## Screen rotation
 
 **Rotation** turns the whole picture to match how the frame hangs: landscape, portrait

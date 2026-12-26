@@ -10,7 +10,7 @@ export type Issue = { section: IssueSection; message: string };
 export type ValidationResult = {
 	issues: Issue[];
 	essentials: { schedule?: string };
-	display: { margins?: string };
+	display: { margins?: string; mode?: string };
 	library: { share_url?: string };
 	weather: { lat?: string; lon?: string };
 	mqtt: { broker?: string; node_id?: string; base_topic?: string; discovery_prefix?: string };
@@ -129,6 +129,14 @@ export function validate(cfg: ConfigResponseBody): ValidationResult {
 		result.issues.push({ section: 'essentials', message: `Screen schedule: ${schedErr}` });
 	}
 
+	if (cfg.display.mode.trim() && !VIDEO_MODE.test(cfg.display.mode.trim())) {
+		result.display.mode = 'Use a form like 1920x1080@60, or leave it empty.';
+		result.issues.push({
+			section: 'display',
+			message: 'Video mode: use a form like 1920x1080@60.'
+		});
+	}
+
 	if (!marginsValid(cfg.display.margins)) {
 		result.display.margins = 'Use whole pixels, 0 or more.';
 		result.issues.push({
@@ -169,6 +177,9 @@ export function validate(cfg: ConfigResponseBody): ValidationResult {
 
 	return result;
 }
+
+// Mirrors videoModeRe in the backend.
+const VIDEO_MODE = /^[1-9]\d{2,3}x[1-9]\d{2,3}@[1-9]\d{1,2}$/;
 
 // A cleared field counts as 0.
 function marginsValid({ top, right, bottom, left }: MarginsDto): boolean {

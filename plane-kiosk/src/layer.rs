@@ -31,35 +31,43 @@ pub struct Layer {
     pub height: u32,
     pub pixels: Vec<[u8; 4]>,
     rem: f32,
+    /// Real pixels per laid out one, across and down. Sizes and positions given
+    /// to the methods are laid out ones.
+    scale: (f32, f32),
 }
 
 impl Layer {
     /// A layer that gets darker towards the bottom, so that text stands out.
-    pub fn shaded(width: u32, height: u32, rem: f32) -> Self {
+    /// `width` and `height` are in real pixels.
+    pub fn shaded(width: u32, height: u32, rem: f32, scale: (f32, f32)) -> Self {
         let alpha = |y: u32| (0x4d * (2 * y + 1) / (2 * height)) as u8;
         let pixels = (0..height).flat_map(|y| std::iter::repeat_n([0, 0, 0, alpha(y)], width as usize)).collect();
-        Layer { width, height, pixels, rem }
+        Layer { width, height, pixels, rem, scale }
     }
 
     /// Draws a line of text with its top left corner at `x`, `y`.
     pub fn text(&mut self, text: &str, style: Style, x: f32, y: f32) {
         let Some(mut line) = Line::shape(text, style) else { return };
         let pad = self.shadow_reach() as f32;
+        let (across, down) = self.scale;
         // Whole pixels for the mask's corner; the rest shifts the outlines.
+        let (x, y) = (x * across, y * down);
         let (left, top) = ((x - pad).floor(), (y - pad).floor());
-        line.outline.dx = x - left;
-        line.outline.dy = y - top + BASELINE * style.size;
+        line.outline.dy = BASELINE * style.size;
         let path = line.draw();
-        let size = (line.width + 2.0 * pad + 2.0, style.size * 1.3 + 2.0 * pad);
+        let size = (line.width * across + 2.0 * pad + 2.0, style.size * 1.3 * down + 2.0 * pad);
         let Some(mut mask) = Mask::new(size.0.ceil() as u32, size.1.ceil() as u32) else { return };
         if let Some(path) = path {
-            mask.fill_path(&path, FillRule::Winding, true, Transform::identity());
+            let transform = Transform::from_scale(across, down).post_translate(x - left, y - top);
+            mask.fill_path(&path, FillRule::Winding, true, transform);
             self.stamp(mask.data(), mask.width(), left as i32, top as i32, style.alpha);
         }
     }
 
     pub fn rectangle(&mut self, x: f32, y: f32, width: f32, height: f32, alpha: f32) {
-        let (width, height) = (width.round().max(1.0) as usize, height.round().max(1.0) as usize);
+        let (across, down) = self.scale;
+        let (x, y) = (x * across, y * down);
+        let (width, height) = ((width * across).round().max(1.0) as usize, (height * down).round().max(1.0) as usize);
         let pad = self.shadow_reach();
         let (columns, rows) = (width + 2 * pad, height + 2 * pad);
         let mut mask = vec![0; columns * rows];
@@ -74,13 +82,16 @@ impl Layer {
         let options = resvg::usvg::Options::default();
         let Ok(tree) = resvg::usvg::Tree::from_data(svg, &options, &resvg::usvg::Resolvers::default()) else { return };
         let pad = self.shadow_reach();
-        let side = size.ceil() as u32 + 2 * pad as u32;
-        let Some(mut icon) = Pixmap::new(side, side) else { return };
+        let (across, down) = self.scale;
+        let padded = |side: f32| side.ceil() as u32 + 2 * pad as u32;
+        let columns = padded(size * across);
+        let Some(mut icon) = Pixmap::new(columns, padded(size * down)) else { return };
         let scale = size / tree.size().width();
-        let transform = Transform::from_scale(scale, scale).post_translate(pad as f32, pad as f32);
+        let transform = Transform::from_scale(scale * across, scale * down).post_translate(pad as f32, pad as f32);
         resvg::render(&tree, transform, &mut icon.as_mut());
         let mask: Vec<u8> = icon.pixels().iter().map(|pixel| pixel.alpha()).collect();
-        self.stamp(&mask, side, x.round() as i32 - pad as i32, y.round() as i32 - pad as i32, 1.0);
+        let corner = |at: f32| at.round() as i32 - pad as i32;
+        self.stamp(&mask, columns, corner(x * across), corner(y * down), 1.0);
     }
 
     /// How far a shadow extends from what casts it, in pixels.
@@ -261,7 +272,7 @@ mod tests {
 
     #[test]
     fn text_is_opaque_and_stays_inside_the_layer() {
-        let mut layer = Layer::shaded(200, 100, 16.0);
+        let mut layer = Layer::shaded(200, 100, 16.0, (1.0, 1.0));
         layer.text("888", STYLE, 0.0, -20.0);
         layer.text("888", STYLE, 150.0, 60.0);
         assert!(layer.pixels.contains(&[0xf0, 0xf8, 0xff, 0xff]));
@@ -270,8 +281,31 @@ mod tests {
     }
 
     #[test]
+    fn everything_is_squeezed_alike() {
+        // The rows and columns with anything opaque on them.
+        let extent = |scale: (f32, f32), draw: &dyn Fn(&mut Layer)| {
+            let mut layer = Layer::shaded(300, 300, 16.0, scale);
+            draw(&mut layer);
+            let solid: Vec<usize> = (0..300 * 300).filter(|i| layer.pixels[*i][2] > 200).collect();
+            let columns = solid.iter().map(|i| i % 300);
+            (columns.clone().min().unwrap(), columns.max().unwrap(), solid[0] / 300, solid[solid.len() - 1] / 300)
+        };
+        let icon = include_bytes!("../assets/icons/cloudy.svg");
+        let text = |layer: &mut Layer| layer.text("8", STYLE, 40.0, 80.0);
+        let rectangle = |layer: &mut Layer| layer.rectangle(40.0, 80.0, 60.0, 100.0, 1.0);
+        let cloud = |layer: &mut Layer| layer.icon(icon, 40.0, 80.0, 120.0);
+        for draw in [&text as &dyn Fn(&mut Layer), &rectangle, &cloud] {
+            let (left, right, top, bottom) = extent((1.0, 1.0), draw);
+            let squeezed = extent((1.0, 0.75), draw);
+            let near = |a: usize, b: f32| (a as f32 - b).abs() <= 2.0;
+            assert_eq!((squeezed.0, squeezed.1), (left, right));
+            assert!(near(squeezed.2, top as f32 * 0.75) && near(squeezed.3, bottom as f32 * 0.75), "{squeezed:?}");
+        }
+    }
+
+    #[test]
     fn shade_gets_darker_downwards() {
-        let layer = Layer::shaded(1, 100, 16.0);
+        let layer = Layer::shaded(1, 100, 16.0, (1.0, 1.0));
         assert_eq!((layer.pixels[0], layer.pixels[99]), ([0, 0, 0, 0], [0, 0, 0, 0x4c]));
     }
 

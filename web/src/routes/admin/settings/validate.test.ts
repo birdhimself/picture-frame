@@ -77,6 +77,29 @@ describe('settings validate', () => {
 		});
 	});
 
+	describe('video mode', () => {
+		const withMode = (mode: string) => {
+			const cfg = createEmptyConfig();
+			cfg.display.mode = mode;
+			return validate(cfg);
+		};
+
+		it.each(['', '  ', '1920x1280@59', ' 1280x800@60 '])('accepts %j', (mode) => {
+			expect(withMode(mode).issues).toEqual([]);
+		});
+
+		it.each(['1920x1280', '1920*1280@59', 'x@', '1920x1280@5', 'a1920x1280@59', '1920x1280@59b'])(
+			'rejects %j',
+			(mode) => {
+				const r = withMode(mode);
+				expect(r.display.mode).toBe('Use a form like 1920x1080@60, or leave it empty.');
+				expect(r.issues).toEqual([
+					{ section: 'display', message: 'Video mode: use a form like 1920x1080@60.' }
+				]);
+			}
+		);
+	});
+
 	describe('library', () => {
 		it('requires a share URL for the immich backend', () => {
 			const cfg = createEmptyConfig();

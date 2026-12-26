@@ -27,6 +27,10 @@ pub struct Kiosk {
     /// How much of a photo may be cut off, in percent.
     #[serde(default = "no_crop_limit")]
     pub max_crop: u32,
+    /// A video mode such as `1920x1280@59`; empty for the screen's own choice.
+    pub mode: String,
+    /// The screen's shape, such as `3:2`, if it stretches the picture.
+    pub shape: String,
 }
 
 #[derive(Debug, Clone, Default, Deserialize, PartialEq)]
