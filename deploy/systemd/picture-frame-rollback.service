@@ -2,9 +2,17 @@
 Description=Roll back a failed picture-frame update
 
 [Service]
-# Runs as root so it can replace the binary and drive systemctl. @@INSTALL_DIR@@ is
-# substituted by install.sh. Marker-gated: a no-op unless an update is mid-verification
-# (the .updating marker), so an unrelated crash-loop never triggers a spurious rollback.
-# Restores the backups (plane-kiosk restarts by itself), records the failed version for the UI, then restarts the backend.
+# @@USER@@ and @@INSTALL_DIR@@ are substituted by install.sh
 Type=oneshot
-ExecStart=/bin/sh -c 'D="@@INSTALL_DIR@@"; test -f "$D/.updating" || exit 0; cp -f "$D/.updating" "$D/.rolled-back"; chmod 0644 "$D/.rolled-back"; mv -f "$D/picture-frame.bak" "$D/picture-frame"; if test -f "$D/plane-kiosk.bak"; then mv -f "$D/plane-kiosk.bak" "$D/plane-kiosk"; fi; rm -f "$D/.updating"; systemctl reset-failed kiosk-backend.service; systemctl start kiosk-backend.service'
+# The service user owns the install dir, so root must not touch files in it: a
+# symlink planted there would let that user read or overwrite any file.
+User=@@USER@@
+NoNewPrivileges=true
+# Marker-gated: a no-op unless an update is mid-verification, so an unrelated
+# crash-loop never triggers a spurious rollback.
+ExecCondition=/usr/bin/test -f @@INSTALL_DIR@@/.updating
+# Restores the backups (plane-kiosk restarts by itself) and records the failed version for the UI.
+ExecStart=/bin/sh -c 'D="@@INSTALL_DIR@@"; cp -f "$D/.updating" "$D/.rolled-back"; mv -f "$D/picture-frame.bak" "$D/picture-frame"; if test -f "$D/plane-kiosk.bak"; then mv -f "$D/plane-kiosk.bak" "$D/plane-kiosk"; fi; rm -f "$D/.updating"'
+# "+" runs only these as root; "-" because a failed reset must not prevent the start.
+ExecStart=-+/usr/bin/systemctl reset-failed kiosk-backend.service
+ExecStart=+/usr/bin/systemctl start kiosk-backend.service

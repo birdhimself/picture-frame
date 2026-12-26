@@ -20,6 +20,8 @@ User=@@USER@@
 # Listen on port 80 — captive-portal probes, and no port suffix in the UI URL.
 AmbientCapabilities=CAP_NET_BIND_SERVICE
 CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+# Setuid programs such as sudo, which this user may use without a password, gain nothing.
+NoNewPrivileges=true
 
 ProtectSystem=strict
 ReadWritePaths=@@INSTALL_DIR@@
