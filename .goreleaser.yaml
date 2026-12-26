@@ -1,6 +1,6 @@
 # goreleaser config, builds the multi-arch release artifacts for picture-frame.
 # Local dry run (no publish):  make release-snapshot   (goreleaser release --snapshot --clean)
-# Real release: pushing a vX.Y.Z tag triggers .github/workflows/release.yml.
+# Real release: pushing a vX.Y.Z-bird.N tag triggers .github/workflows/release.yml.
 # Build flags mirror Makefile's build-go, keep them in sync (release-snapshot catches drift).
 version: 2
 
@@ -91,40 +91,9 @@ checksum:
   name_template: checksums.txt
   algorithm: sha256
 
-# Sign the checksums file with minisign; the updater embeds the public key and verifies
-# authenticity (not just integrity). Reads the passwordless secret key from MINISIGN_KEY_FILE
-# (the workflow writes it from a GH secret; `make release-snapshot` uses a throwaway key).
-signs:
-  - id: minisign
-    cmd: minisign
-    signature: "${artifact}.minisig"
-    args:
-      - -S
-      - -s
-      - "{{ .Env.MINISIGN_KEY_FILE }}"
-      - -m
-      - "${artifact}"
-      - -x
-      - "${signature}"
-    artifacts: checksum
-
+# Signing and publishing are not goreleaser's job: the before-hooks run third-party build
+# code, which must not get near the signing key. See .github/workflows/release.yml.
 release:
-  # This fork's tags are vX.Y.Z-bird.N, after the upstream version they're based on (see
-  # FORK.md). They look like pre-releases, which installer and updater would skip.
-  prerelease: false
-  # CycloneDX SBOMs, supply-chain transparency for OSS consumers. Two halves of the
-  # product: frontend = JS bundled into the embed (emitted by the UI build, scanned in
-  # CI), backend = Go modules linked into the binary (cyclonedx-gomod app mode).
-  extra_files:
-    - glob: web/.svelte-kit/output/client/cyclonedx/bom.json
-      name_template: sbom.frontend.cyclonedx.json
-    - glob: tmp/sbom.backend.cyclonedx.json
-      name_template: sbom.backend.cyclonedx.json
-    # Standalone bootstrap installer so `releases/latest/download/install.sh` resolves.
-    - glob: deploy/install.sh
-
+  disable: true
 changelog:
-  # Let GitHub generate the notes: linked PRs, short refs, contributors, and a
-  # "Full Changelog" compare link, far cleaner than goreleaser's full-hash git log.
-  # Categories/exclusions are configured in .github/release.yml.
-  use: github-native
+  disable: true # GitHub generates the notes, configured in .github/release.yml

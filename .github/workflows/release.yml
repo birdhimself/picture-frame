@@ -7,58 +7,111 @@ on:
     tags:
       - 'v*-bird.*'
 
+# Only the publish job may write.
 permissions:
-  contents: write # create the GitHub Release
+  contents: read
 
 # One release at a time; don't cancel an in-flight publish.
 concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
 
+# Actions are pinned to commits, because tags can be moved. Dependabot updates both.
 jobs:
   # Re-run the quality gates on the exact tagged commit (mutation self-skips: PR-only).
   gates:
     uses: ./.github/workflows/ci.yml
 
-  release:
+  # Runs npm, Go and Rust build code from third parties, so it gets no secrets.
+  build:
     needs: gates
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0 # full history for the changelog + git describe
+          fetch-depth: 0 # git describe
+          persist-credentials: false
 
-      - uses: actions/setup-go@v7
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: web/.nvmrc
-
-      # goreleaser's `signs` shells out to `minisign`; install it (version from go.mod, the
-      # same aead.dev/minisign the updater verifies with) and put it on PATH.
-      - name: Install minisign
-        run: |
-          go install aead.dev/minisign/cmd/minisign
-          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
-
-      # Write the passwordless minisign secret key (a repo secret) to a file goreleaser reads.
-      - name: Provision signing key
-        env:
-          MINISIGN_SECRET_KEY: ${{ secrets.MINISIGN_SECRET_KEY }}
-        run: |
-          printf '%s\n' "$MINISIGN_SECRET_KEY" > "$RUNNER_TEMP/minisign.key"
-          echo "MINISIGN_KEY_FILE=$RUNNER_TEMP/minisign.key" >> "$GITHUB_ENV"
 
       # Goes into the 32-bit archives. The version must match goreleaser's, without the v:
       # an update only counts as working once a kiosk with the new version reports in.
       - name: Build plane-kiosk
         run: make plane-kiosk PUBLIC_APP_VERSION="${GITHUB_REF_NAME#v}"
 
-      - uses: goreleaser/goreleaser-action@v7
+      - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
         with:
           version: '~> v2'
           args: release --clean
+
+      # CycloneDX SBOMs, supply-chain transparency for OSS consumers. Two halves of the
+      # product: frontend = JS bundled into the embed (emitted by the UI build, scanned in
+      # CI), backend = Go modules linked into the binary (cyclonedx-gomod app mode).
+      - name: Collect release files
+        run: |
+          mkdir release
+          cp dist/*.tar.gz dist/checksums.txt release/
+          cp web/.svelte-kit/output/client/cyclonedx/bom.json release/sbom.frontend.cyclonedx.json
+          cp tmp/sbom.backend.cyclonedx.json release/
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: release/
+          if-no-files-found: error
+          retention-days: 1
+
+  # Holds the signing key, so it runs nothing but Go's own tools, minisign and gh.
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # create the GitHub Release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false # other workflows can write to it
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: release
+
+      # The version in go.mod, the same aead.dev/minisign the updater verifies with.
+      - name: Install minisign
+        run: |
+          go install aead.dev/minisign/cmd/minisign
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+
+      # The updater embeds the public key and checks this signature, then the checksums.
+      - name: Sign checksums
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          MINISIGN_SECRET_KEY: ${{ secrets.MINISIGN_SECRET_KEY }}
+        run: |
+          (cd release && sha256sum --check --strict checksums.txt)
+          key="$RUNNER_TEMP/minisign.key"
+          trap 'rm -f "$key"' EXIT
+          (umask 077 && printf '%s\n' "$MINISIGN_SECRET_KEY" > "$key")
+          minisign -S -s "$key" -m release/checksums.txt -x release/checksums.txt.minisig
+          # Frames would refuse a release signed with any other key.
+          minisign -V -p deploy/minisign.pub -m release/checksums.txt -x release/checksums.txt.minisig
+
+      # install.sh comes from the checkout, not from the build job. --latest, and no
+      # --prerelease: the -bird.N tags look like pre-releases, which installer and updater skip.
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --latest \
+            --title "$GITHUB_REF_NAME" --generate-notes release/* deploy/install.sh
