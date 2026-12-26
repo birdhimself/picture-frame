@@ -8,6 +8,12 @@ releases, signed with its own key, and frames installed from it update themselve
 curl -fsSL https://github.com/birdhimself/picture-frame/releases/latest/download/install.sh | sudo bash
 ```
 
+Frames installed before v1.5.2-bird.3 run as a login account. To move one to an account of its own:
+
+```sh
+curl -fsSL https://github.com/birdhimself/picture-frame/releases/latest/download/install.sh | sudo bash -s -- --migrate-user
+```
+
 ## Releasing
 
 Versions name the upstream version they are based on: `v1.5.2-bird.1` is the first release on top of

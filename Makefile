@@ -177,6 +177,7 @@ lint: embed-seed ## Run linters (Go, shell, workflows, and Frontend)
 	@bash deploy/install.sh --dry-run --non-interactive --no-ap --no-unattended-upgrades >/dev/null 2>&1
 	@bash deploy/install.sh --dry-run --non-interactive --ssid Smoke --ap-password pw --app-password app --display-backend vcgencmd >/dev/null 2>&1
 	@bash deploy/install.sh --dry-run --switch-display planes >/dev/null 2>&1
+	@bash deploy/install.sh --dry-run --non-interactive --no-ap --user smoke --install-dir /opt/smoke >/dev/null 2>&1
 	@echo "    install.sh dry-run OK"
 	@echo "==> Linting GitHub workflows..."
 	@command -v actionlint >/dev/null 2>&1 && actionlint || echo "    actionlint not installed; skipping"

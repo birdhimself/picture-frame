@@ -8,6 +8,7 @@ Wants=seatd.service
 # @@USER@@ and @@INSTALL_DIR@@ are substituted by install.sh
 Type=simple
 User=@@USER@@
+NoNewPrivileges=true
 
 # Persistent compositor: owns the DRM master and panel power, and survives the
 # browser restarting (unlike cage). No WAYLAND_DISPLAY here — it would force

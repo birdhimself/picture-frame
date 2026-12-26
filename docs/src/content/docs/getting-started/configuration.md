@@ -27,7 +27,9 @@ slider accepts is shown beside the number.
 ## The configuration files
 
 Behind the interface, configuration lives in two [TOML](https://toml.io) files in the install
-directory (by default `~/picture-frame/` for the user you installed as):
+directory, `/var/lib/picture-frame/`. Frames installed by an older version have it in
+`~/picture-frame/`, until you [move them](/getting-started/install/#frames-installed-by-an-older-version).
+The folder belongs to the frame's own account, so use `sudo` to look inside or edit:
 
 - **`config.toml`** is the base configuration. The installer writes it, and re-running the
   installer won't overwrite it. Edit it by hand for low-level settings or to set your own
@@ -65,7 +67,7 @@ password is stored only as a salted hash, never in plain text.
 You can also set it at install time with `--app-password`, or hash one yourself:
 
 ```sh
-~/picture-frame/picture-frame -hash-password
+sudo /var/lib/picture-frame/picture-frame -hash-password
 ```
 
 This prints the hash to drop into `config.toml` under `[auth]` as `password_hash`.
