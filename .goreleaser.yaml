@@ -1,5 +1,5 @@
 # goreleaser config, builds the multi-arch release artifacts for picture-frame.
-# Local dry run:  make release-snapshot   (goreleaser release --snapshot --clean)
+# Local dry run (no publish):  make release-snapshot   (goreleaser release --snapshot --clean)
 # Real release: pushing a vX.Y.Z-bird.N tag triggers .github/workflows/release.yml.
 # Build flags mirror Makefile's build-go, keep them in sync (release-snapshot catches drift).
 version: 2
@@ -52,7 +52,8 @@ builds:
       - -X github.com/MateEke/picture-frame/internal/version.Platform={{ .Os }}_{{ .Arch }}
 
 archives:
-  - id: picture-frame
+  - id: picture-frame-arm
+    ids: [arm]
     # picture-frame_<version>_linux_armv6.tar.gz | _armv7 | _arm64, parsed by install.sh/updater.
     name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}{{ with .Arm }}v{{ . }}{{ end }}"
     formats: ["tar.gz"]
@@ -66,15 +67,33 @@ archives:
       - src: internal/licenses/THIRD_PARTY_NOTICES.txt
         dst: .
         strip_parent: true
+      # Built for ARMv6 by `make plane-kiosk` beforehand; it runs on every 32-bit system.
+      - src: tmp/plane-kiosk-target/arm-unknown-linux-gnueabihf/release/plane-kiosk
+        dst: .
+        strip_parent: true
+      - src: tmp/plane-kiosk-target/PLANE_KIOSK_NOTICES.txt
+        dst: .
+        strip_parent: true
+  - id: picture-frame-arm64
+    ids: [arm64]
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    formats: ["tar.gz"]
+    files:
+      - src: deploy/**
+      - src: config.example.toml
+      - src: LICENSE
+      - src: README.md
+      - src: internal/licenses/THIRD_PARTY_NOTICES.txt
+        dst: .
+        strip_parent: true
 
 checksum:
   name_template: checksums.txt
   algorithm: sha256
 
-# release.yml signs and publishes in a separate job, so no build code sees the signing key
-# or a token that can write releases.
+# Signing and publishing are not goreleaser's job: the before-hooks run third-party build
+# code, which must not get near the signing key. See .github/workflows/release.yml.
 release:
   disable: true
-
 changelog:
-  disable: true
+  disable: true # GitHub generates the notes, configured in .github/release.yml
